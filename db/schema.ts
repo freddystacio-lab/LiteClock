@@ -422,6 +422,32 @@ export const qrTokens = sqliteTable(
   ],
 );
 
+/**
+ * Challenges de aserción WebAuthn de un solo uso.
+ * El hash es lo único que se guarda: el challenge en claro viaja al cliente en la
+ * respuesta y en la cookie firmada. `used_at` impide reutilizar una aserción.
+ */
+export const assertionChallenges = sqliteTable(
+  "assertion_challenges",
+  {
+    id: text("id").primaryKey().notNull(),
+    staffId: text("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    challengeHash: text("challenge_hash").notNull(),
+    issuedAt: integer("issued_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    usedAt: integer("used_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [
+    unique("assertion_challenges_hash_unique").on(t.challengeHash),
+    index("assertion_challenges_staff_idx").on(t.staffId),
+    check("assertion_challenges_expiry_check", sql`${t.expiresAt} > ${t.issuedAt}`),
+  ],
+);
+
+export type AssertionChallenge = typeof assertionChallenges.$inferSelect;
+
 /* ------------------------------------------------------------------ *
  * Auditoría
  * ------------------------------------------------------------------ */
