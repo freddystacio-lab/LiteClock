@@ -13,10 +13,11 @@ import { VenueHoursScreen } from "../features/hours/VenueHoursScreen";
 import { MarkScreen } from "../features/marks/MarkScreen";
 import { MyShiftsScreen } from "../features/shifts/MyShiftsScreen";
 import { PlanningScreen } from "../features/shifts/PlanningScreen";
+import { SupervisorScreen } from "../features/supervisor/SupervisorScreen";
 import { useOffline } from "./OfflineProvider";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
-type View = "mark" | "shifts" | "planning" | "hours" | "venueHours" | "settings";
+type View = "mark" | "shifts" | "planning" | "hours" | "venueHours" | "supervisor" | "settings";
 
 function OfflineBanner() {
   return (
@@ -38,6 +39,9 @@ export function AppShell() {
   const canSeeHours = session?.permissions.includes("report:read:self") ?? false;
   const canSeeVenueHours = session?.permissions.includes("report:read:venue") ?? false;
 
+  // El panel de supervisión solo existe para quien ve las marcas de la sede.
+  const canSupervise = session?.permissions.includes("mark:read:venue") ?? false;
+
   // Al volver la conexión se manda la cola pendiente.
   useEffect(() => {
     if (online && status === "authenticated") void sync();
@@ -50,6 +54,11 @@ export function AppShell() {
     if (!canSeeHours && view === "hours") setView("shifts");
     if (!canSeeVenueHours && view === "venueHours") setView("shifts");
   }, [canPlan, canSeeHours, canSeeVenueHours, view]);
+
+  // Igual con el panel de supervisión: sin permiso vuelve a los turnos propios.
+  useEffect(() => {
+    if (!canSupervise && view === "supervisor") setView("shifts");
+  }, [canSupervise, view]);
 
   if (status === "loading") {
     return (
@@ -113,6 +122,7 @@ export function AppShell() {
         {view === "planning" ? <PlanningScreen /> : null}
         {view === "hours" ? <MyHoursScreen /> : null}
         {view === "venueHours" ? <VenueHoursScreen /> : null}
+        {view === "supervisor" ? <SupervisorScreen /> : null}
         {view === "settings" ? <SettingsScreen /> : null}
       </main>
 
@@ -161,6 +171,16 @@ export function AppShell() {
             onClick={() => setView("planning")}
           >
             Planificar
+          </button>
+        ) : null}
+        {canSupervise ? (
+          <button
+            className={`nav-button${view === "supervisor" ? " nav-button-active" : ""}`}
+            type="button"
+            aria-current={view === "supervisor" ? "page" : undefined}
+            onClick={() => setView("supervisor")}
+          >
+            Supervisión
           </button>
         ) : null}
         <button
