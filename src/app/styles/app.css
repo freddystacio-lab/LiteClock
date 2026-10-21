@@ -230,8 +230,8 @@
 .app-nav {
   position: sticky;
   bottom: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom));
   background: var(--bg);
@@ -239,11 +239,16 @@
 }
 
 .nav-button {
+  /* Las secciones reparten el ancho disponible: en móvil caben tres en una fila y la
+     cuarta ocupa la fila completa; en escritorio caben todas en una. */
+  flex: 1 1 6rem;
   min-height: 48px;
+  padding: 0.4rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   font-weight: 700;
+  font-size: 0.95rem;
   cursor: pointer;
 }
 

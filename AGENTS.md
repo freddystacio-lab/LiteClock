@@ -73,6 +73,32 @@ la persona en la TUI del coordinador con `ctrl+x m`; si la sesión muere por cuo
 con `opencode -s <sessionId>` en el directorio del proyecto: el estado real está en Git y en
 `docs/SESSION_HANDOFF.md`.
 
+## Coordinar junto a otro proyecto (Mesas) — reglas de la máquina
+
+Hay otro coordinador activo (Mesas). Estas reglas son de la **máquina**, no solo de este
+proyecto, y aplican también a los trabajadores:
+
+1. **Cupo global**: máximo **3 trabajadores en total** (todos los proyectos) y 1 solo
+   `codex-critico`. Antes de abrir un trabajador: `agentes-abiertos` y `free -m`. Si hay menos
+   de **1500 MB disponibles**, no abras trabajadores, servidores ni builds: espera.
+2. **Territorio**: solo se mandan prompts, teclas, renombres o cierres a panes cuyo `cwd` esté
+   dentro de `~/projects/LiteClock` o `~/projects/LiteClock-wt`. Nunca cierres agentes de otro
+   proyecto.
+3. **Puertos**: LiteClock usa **5100–5119** (principal 5104; worktrees 5105, 5106…). Levanta
+   siempre con `--port <puerto> --strictPort`; si está ocupado, usa el siguiente del rango
+   propio, nunca uno ajeno. Mesas usa 5170–5189.
+4. **Trabajo pesado de a uno**: `vp build`, Playwright, `cargo` o builds de Flutter se ejecutan
+   con candado en toda la máquina:
+   ```bash
+   mkdir -p ~/.cache/herdr && flock -w 900 ~/.cache/herdr/pesado.lock vp build
+   ```
+   Aplica el mismo candado a Playwright. Si no se libera en 15 minutos, mira quién lo tiene
+   con `agentes-abiertos` en vez de forzarlo.
+5. **Servicios globales**: no reinicies ni actualices el servidor de herdr, `opencode serve` ni
+   el de Codex, ni edites `~/.config/herdr/config.toml` o la skill `herdr-delegation`. Si hace
+   falta, pídelo al usuario.
+6. **Nombres de pane**: prefija el proyecto, por ejemplo `lc-05`, `lc-06`, `lc-coord`.
+
 ## Comandos de verificación (obligatorios antes de entregar)
 
 ```bash
