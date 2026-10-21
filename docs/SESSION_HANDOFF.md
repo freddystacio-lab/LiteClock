@@ -50,6 +50,26 @@ no edita sus archivos mientras corren.
   la pantalla del local (ZXing solo lee). Se instala al abrir la tarjeta 05, porque
   `package.json` es archivo del coordinador.
 
+## Correcciones hechas durante la supervisión de la ola O1
+
+Tres huecos de contrato y un defecto de seguridad detecté revisando el avance, no al final:
+
+1. **Faltaba la API de sesión** (`GET /api/session`, `POST /api/session/venue`), que la PWA
+   necesita para elegir sede. Añadida a la base (commit `1397581`) y verificada en vivo:
+   elegir una sede ajena responde 404, la permitida 200, y la lista de permisos sale del rol.
+2. **Faltaba el registro de passkeys**: nueva tarjeta 11 (registro, listado y revocación).
+3. **Fallo real en la verificación de passkey** del worker `m03`: tomaba el `expectedChallenge`
+   del propio `clientDataJSON` del cliente (comprobación vacía) y rechazaba cualquier
+   autenticador con contador 0, que es justo lo que hacen iPhone y Android (el passkey nunca
+   podría marcar). Corregido en la base con un challenge emitido por el servidor y firmado en
+   cookie HttpOnly (`shared/auth/assertion-cookie.ts` + `POST /api/passkeys/assertion/options`,
+   commit `8503e8f`), y devuelto a `m03` como lista concreta de correcciones con el contador
+   corregido a la regla estándar (rechazar solo si alguno de los dos contadores es distinto de 0
+   y no avanza).
+4. `m04` había creado endpoints que son de otras tarjetas (`routes/api/marks/*`,
+   `routes/api/passkeys.ts`): los movió a `routes/api/_stubs/` (Void ignora las carpetas con
+   `_`), así no colisionan al integrar.
+
 ## Decisiones cerradas con el usuario
 
 - Solo OpenCode gratuito; **Codex no se usa en este proyecto**.
