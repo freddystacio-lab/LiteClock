@@ -78,9 +78,10 @@ emite el token y la renovación automática.
 
 - Estado: hecho
 - SHA final: `8a78dae` — commit de implementación
-  (`feat(qr): pantalla QR dinámico del local con token de un solo uso`). El merge de
-  `main` (que trae `qrcode-generator` 2.0.4) quedó antes, en `b7e1f2e`. Esta sección de
-  entrega se cerró en el commit final de la rama.
+  (`feat(qr): pantalla QR dinámico del local con token de un solo uso`). La sección de
+  entrega se cerró en `dc2a446` y la rama quedó con el merge del `main` actual en
+  `9528ee1` (trae `qrcode-generator` 2.0.4 y la ola O1 ya integrada). Con ese merge, la
+  diferencia de la rama contra `main` es exactamente esta tarjeta.
 
 - Archivos tocados:
 
@@ -108,13 +109,17 @@ emite el token y la renovación automática.
     silenciosa de 4 módulos) y de las reglas de la cuenta regresiva.
   - `tests/api/qr.http.mjs` (nuevo): pruebas HTTP del endpoint contra el servidor local.
   - `docs/tasks/05-qr-venue.md` (modificado): esta entrega.
-  - `package.json` y `package-lock.json`: los tocó solo el `git merge main` pedido por el
-    coordinador (commit `12c58d5`, que agrega `qrcode-generator` 2.0.4); la tarjeta no
-    los modifica.
+  - `package.json` y `package-lock.json`: los tocó solo el merge de `main` (commit
+    `12c58d5`, que agrega `qrcode-generator` 2.0.4); la tarjeta no los modifica.
 
 - Comandos ejecutados y resultado:
 
-  - `git merge main --no-edit` → sin conflictos (trae `qrcode-generator` 2.0.4).
+  - `git merge main --no-edit` (dos veces: al empezar y otra vez al final, porque `main`
+    ya traía la ola O1 integrada) → sin conflictos en el primero; en el segundo hubo
+    tres conflictos triviales resueltos así: `src/App.tsx` y `src/lib/api.ts` se
+    quedaron con la versión de la rama (que es un superconjunto de la de `main`) y
+    `docs/SESSION_HANDOFF.md` con la de `main` (esta tarjeta no lo toca). Commit
+    `9528ee1`.
   - `vp install` → `added 1 package`. Versión verificada: 2.0.4.
   - `vp env exec -- npx void prepare`, `vp env exec -- npx void db push` y
     `vp env exec -- npx void db seed --yes` → base local lista (2 sedes, 4 personas de
