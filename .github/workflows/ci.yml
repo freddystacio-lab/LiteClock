@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Instalar dependencias
+        run: vp install
+
+      - name: Preparar Void (tipos y configuración)
+        run: vp env exec -- npx void prepare
+
+      - name: Formato, lint y tipos
+        run: vp check
+
+      - name: Tests unitarios
+        run: vp test
+
+      - name: Build
+        run: vp build

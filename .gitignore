@@ -1,0 +1,43 @@
+# Dependencias y builds
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Void / Cloudflare
+.dev.vars*
+.env
+.env.*
+.wrangler/
+.void/
+
+# Agente: temporales, evidencia y salidas de pruebas
+.tmp/
+playwright-report/
+test-results/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+node_modules
+dist
+.void
+.wrangler
+.void-wrangler.jsonc
+!.env.example
+*.tsbuildinfo
