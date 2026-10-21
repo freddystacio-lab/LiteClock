@@ -418,6 +418,8 @@ export const qrTokens = sqliteTable(
   (t) => [
     unique("qr_tokens_token_hash_unique").on(t.tokenHash),
     index("qr_tokens_venue_expires_idx").on(t.venueId, t.expiresAt),
+    // La limpieza periódica borra por antigüedad: sin este índice sería un escaneo.
+    index("qr_tokens_expires_idx").on(t.expiresAt),
     check("qr_tokens_expiry_check", sql`${t.expiresAt} > ${t.issuedAt}`),
   ],
 );

@@ -1,0 +1,1 @@
+CREATE INDEX `qr_tokens_expires_idx` ON `qr_tokens` (`expires_at`);
