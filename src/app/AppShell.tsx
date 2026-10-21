@@ -2,19 +2,21 @@
  * Armazón de la PWA del trabajador.
  *
  * Decide qué pantalla se muestra según el estado de la sesión, muestra el aviso de
- * conexión y la navegación entre Marcar, Turnos, Planificar y Ajustes.
+ * conexión y la navegación entre Marcar, Turnos, Horas, Planificar y Ajustes.
  */
 import { useEffect, useState } from "react";
 import { LoginScreen } from "../features/auth/LoginScreen";
 import { VenuePicker } from "../features/auth/VenuePicker";
 import { useAuth } from "../features/auth/AuthProvider";
+import { MyHoursScreen } from "../features/hours/MyHoursScreen";
+import { VenueHoursScreen } from "../features/hours/VenueHoursScreen";
 import { MarkScreen } from "../features/marks/MarkScreen";
 import { MyShiftsScreen } from "../features/shifts/MyShiftsScreen";
 import { PlanningScreen } from "../features/shifts/PlanningScreen";
 import { useOffline } from "./OfflineProvider";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
-type View = "mark" | "shifts" | "planning" | "settings";
+type View = "mark" | "shifts" | "planning" | "hours" | "venueHours" | "settings";
 
 function OfflineBanner() {
   return (
@@ -31,17 +33,23 @@ export function AppShell() {
 
   // Planificar solo existe para quien puede administrar los turnos de la sede.
   const canPlan = session?.permissions.includes("shift:manage") ?? false;
+  // Las horas propias existen para quien puede ver su resumen; las de la sede, para
+  // quien puede ver el resumen del local.
+  const canSeeHours = session?.permissions.includes("report:read:self") ?? false;
+  const canSeeVenueHours = session?.permissions.includes("report:read:venue") ?? false;
 
   // Al volver la conexión se manda la cola pendiente.
   useEffect(() => {
     if (online && status === "authenticated") void sync();
   }, [online, status, sync]);
 
-  // Si la sesión pierde el permiso (por ejemplo, al cambiar de sede), la vista de
-  // planificación deja de estar disponible.
+  // Si la sesión pierde el permiso (por ejemplo, al cambiar de sede), las vistas que
+  // dependen de él dejan de estar disponibles.
   useEffect(() => {
     if (!canPlan && view === "planning") setView("shifts");
-  }, [canPlan, view]);
+    if (!canSeeHours && view === "hours") setView("shifts");
+    if (!canSeeVenueHours && view === "venueHours") setView("shifts");
+  }, [canPlan, canSeeHours, canSeeVenueHours, view]);
 
   if (status === "loading") {
     return (
@@ -103,6 +111,8 @@ export function AppShell() {
         {view === "mark" ? <MarkScreen /> : null}
         {view === "shifts" ? <MyShiftsScreen /> : null}
         {view === "planning" ? <PlanningScreen /> : null}
+        {view === "hours" ? <MyHoursScreen /> : null}
+        {view === "venueHours" ? <VenueHoursScreen /> : null}
         {view === "settings" ? <SettingsScreen /> : null}
       </main>
 
@@ -123,6 +133,26 @@ export function AppShell() {
         >
           Turnos
         </button>
+        {canSeeHours ? (
+          <button
+            className={`nav-button${view === "hours" ? " nav-button-active" : ""}`}
+            type="button"
+            aria-current={view === "hours" ? "page" : undefined}
+            onClick={() => setView("hours")}
+          >
+            Mis horas
+          </button>
+        ) : null}
+        {canSeeVenueHours ? (
+          <button
+            className={`nav-button${view === "venueHours" ? " nav-button-active" : ""}`}
+            type="button"
+            aria-current={view === "venueHours" ? "page" : undefined}
+            onClick={() => setView("venueHours")}
+          >
+            Horas sede
+          </button>
+        ) : null}
         {canPlan ? (
           <button
             className={`nav-button${view === "planning" ? " nav-button-active" : ""}`}
