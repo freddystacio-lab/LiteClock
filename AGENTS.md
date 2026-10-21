@@ -44,7 +44,15 @@ la TUI):
 
 1. No abandones la tarea ni borres el contexto.
 2. Cambia de modelo **en la misma sesión** para que la conversación y el estado del trabajo
-   sigan intactos. En la TUI interactiva: comando `/models`, escribir el id del modelo y Enter.
+   sigan intactos. Procedimiento verificado: `ctrl+x m` abre el selector ("Switch model" del
+   paleta de comandos), se escribe el nombre del modelo para filtrar y `Enter` lo elige.
+   - Para filtrar el selector desde herdr usa `herdr pane send-text <pane> "<texto>"`:
+     `agent send-text` escribe en el compositor, no en el buscador del selector.
+   - El buscador filtra por **nombre visible**, no por id: "minimax" sí encuentra
+     "MiniMax M3.1 Flash Free"; escribir el id completo da "No results found".
+   - Verifica el cambio en el pie del pane (`Build · <modelo>`) y que el `session id` sigue
+     siendo el mismo. El campo `model` guardado en la base puede quedar desactualizado: el pie
+     del pane es la fuente fiable.
 3. Escalera de modelos gratuitos, del más parecido al menos parecido:
    1. `opencode/mimo-v2.6-flash-free`
    2. `opencode/deepseek-v4.1-flash-free`
@@ -59,10 +67,10 @@ la TUI):
 5. Deja constancia en la sección Entrega de la tarjeta: modelo usado, momento del cambio y si
    algo quedó a medias.
 
-El coordinador cambia el modelo de un worker desde su pane (`herdr agent send-text <pane>
-"/models"`, Enter y luego el id del modelo). El modelo del propio coordinador lo cambia la
-persona en la TUI del coordinador; si la sesión muere por cuota, se retoma con
-`opencode -s <sessionId>` en el directorio del proyecto: el estado real está en Git y en
+El coordinador cambia el modelo de un worker desde su pane (`ctrl+x m`, filtrar con
+`herdr pane send-text <pane> "<nombre>"` y `Enter`). El modelo del propio coordinador lo cambia
+la persona en la TUI del coordinador con `ctrl+x m`; si la sesión muere por cuota, se retoma
+con `opencode -s <sessionId>` en el directorio del proyecto: el estado real está en Git y en
 `docs/SESSION_HANDOFF.md`.
 
 ## Comandos de verificación (obligatorios antes de entregar)

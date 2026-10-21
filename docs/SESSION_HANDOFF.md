@@ -59,9 +59,14 @@ hilo. Escalera gratuita: `mimo-v2.6-flash-free` → `deepseek-v4.1-flash-free` �
 recurso). Si el fallo es del modelo y no de la cuenta:
 `openrouter/minimax/minimax-m3.1-flash:free`.
 
-- Worker: el coordinador lo cambia desde su pane con `herdr agent send-text <pane> "/models"`,
-  Enter y luego el id del modelo. La sesión y su historial se conservan.
-- Coordinador: la persona lo cambia en la TUI del coordinador con `/models`. Si esta sesión
+- Worker: el coordinador lo cambia desde su pane con `ctrl+x m`, filtra con
+  `herdr pane send-text <pane> "<nombre visible>"` y `Enter`. **Verificado en vivo** el
+  2026-10-21: el modelo pasó de MiniMax a MiMo-V2.6-Flash y de vuelta **con el mismo
+  `session id`**, y el worker siguió respondiendo con todo el contexto de su tarjeta (SHA
+  `fddedc9` de la 04). Ojo: el buscador filtra por nombre visible ("minimax"), no por id; y el
+  campo `model` de la base puede quedar desactualizado: la fuente fiable es el pie del pane
+  (`Build · <modelo>`).
+- Coordinador: la persona lo cambia en la TUI del coordinador con `ctrl+x m`. Si esta sesión
   muere por cuota, se retoma con
   `opencode -s ses_ea0363b06ffeCz8P241CB06dVf` en `/home/freddy/projects/LiteClock`: el estado
   real está en Git y en este documento, no en la conversación.
