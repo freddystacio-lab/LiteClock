@@ -34,15 +34,42 @@ Plan maestro: [`PLAN.md`](PLAN.md).
   `email`); `GET /api/auth/get-session` con la cookie → usuario; contraseña incorrecta → 401;
   POST sin cabecera `Origin` → 403 (CSRF). Servidor detenido al terminar.
 
-## Ola O1 en curso (2 agentes, el máximo permitido)
+## Ola O1 completada y verificada (2026-10-21)
 
-| Trabajador | Tarjeta                                        | Worktree                                    | Rama                     | Puerto |
-| ---------- | ---------------------------------------------- | ------------------------------------------- | ------------------------ | ------ |
-| `m03`      | 03 · API de marcado + evidencia + sync offline | `~/projects/LiteClock-wt/03-marcado`        | `feat/03-marcado`        | 5103   |
-| `m04`      | 04 · PWA del trabajador                        | `~/projects/LiteClock-wt/04-pwa-trabajador` | `feat/04-pwa-trabajador` | 5104   |
+Rama de integración: **`integration/ola-o1`**. `main` sigue intacto en `12c58d5`, esperando el OK
+del usuario para el merge.
 
-Ambos con el modelo gratuito por defecto (`opencode/minimax-m3.1-flash-free`). El coordinador
-no edita sus archivos mientras corren.
+| Tarjeta | Worker | Commits              | Resultado                                                                                                                                                    |
+| ------- | ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 03      | `m03`  | `2f6ab62`, `8bbb350` | `routes/api/marks/**`, `shared/marks/**` (evidencia, pin, qr, passkey, idempotencia, offline, reloj), `shared/validation/marks.ts`, suite HTTP de 43 pruebas |
+| 04      | `m04`  | `647adb9`, `fddedc9` | `src/app/**`, `src/features/**`, `src/lib/**` (offline con firma HMAC, passkey, lector QR, cola IndexedDB), 39 tests + 12 E2E                                |
+
+**Verificación hecha por el coordinador sobre la integración (no por los workers):**
+
+- `vp check` → 111 archivos formateados, 0 warnings, 0 errores de lint y de tipos.
+- `vp test` → 13 archivos, **81 tests** en verde.
+- `vp build` → OK. PWA: `sw.js` + `manifest.webmanifest`, 10 entradas precache.
+- `node --test tests/api/marks.http.mjs` (dev server en 5103, base sembrada) → **43/43**:
+  idempotencia, aislamiento entre sedes, PIN con bloqueo, QR de un solo uso, passkey con
+  challenge, sync offline (rechaza lo que no es PIN y lo que pasa de 72 h).
+- `npx playwright test` → **12/12** E2E (móvil 390 px y escritorio 1280 px): login, marcado con
+  PIN, hora y garantía visibles, cola offline y sincronización, avisos sin cámara o sin
+  passkey, y sin desbordamiento horizontal a 360 px.
+
+**Decisiones tomadas durante la revisión:**
+
+1. El challenge de la passkey es de **un solo uso**: tabla `assertion_challenges` (solo hash) y
+   `shared/auth/assertion-store.ts` con `consumeChallenge`. Cierra el replay que el propio worker
+   señaló: una aserción robada se podía reutilizar en autenticadores sin contador.
+2. La ruta del challenge es `POST /api/passkeys/assertion/options`.
+3. **Offline solo con PIN**: un challenge caduca en 5 min y un token de QR en 60 s, así que una
+   marca offline con passkey o QR no se puede verificar. La PWA lo dice en la interfaz.
+4. Regla del contador: se rechaza si alguno de los dos lados usa contador y no avanza; si ambos
+   son 0 (iPhone/Android) se acepta.
+5. La hora oficial la define el servidor; el reloj del cliente solo informa y su desviación se
+   guarda.
+
+Workers cerrados (`/exit` + `pane close`): solo queda el coordinador.
 
 ## Aprobación pendiente de aplicar
 
@@ -118,12 +145,14 @@ Tres huecos de contrato y un defecto de seguridad detecté revisando el avance, 
 
 ## Siguiente paso
 
-Ola O1 **en curso**: tarjeta 03 (API de marcado) y tarjeta 04 (PWA del trabajador), cada una en
-su worktree con su rama y `vp install` propio.
-
-Al terminar cada uno: revisar diff contra el alcance, ejecutar `vp check`/`vp test`/`vp build`
-**una vez**, cerrar el pane del trabajador (`/exit` + `pane close`) y actualizar este documento.
-Después: integrar en `main` con autorización del usuario y abrir la ola O2 (tarjetas 05 y 06).
+1. **Pedir al usuario el OK para fusionar `integration/ola-o1` en `main`** (y decidir si se
+   publica el repo privado en GitHub). `main` no se toca sin su autorización.
+2. Ola O2: tarjetas **05 · pantalla QR del local** y **06 · turnos**, cada una en su worktree
+   con rama propia, creadas desde `integration/ola-o1` (para no repetir lo ya integrado) y su
+   `vp install` propio. `qrcode-generator` ya está en `package.json` (aprobado por el usuario).
+3. Después: O3 con 07 (motor de horas, toca dinero: revisar la tabla de casos) y 08 (panel de
+   supervisor), O4 con 09 (reportes CSV) y 11 (registro de passkeys), y cierre con la tarjeta
+   10 (E2E de los flujos críticos con la API real, sin mocks).
 
 ## Notas de entorno
 
