@@ -34,10 +34,15 @@ Plan maestro: [`PLAN.md`](PLAN.md).
   `email`); `GET /api/auth/get-session` con la cookie → usuario; contraseña incorrecta → 401;
   POST sin cabecera `Origin` → 403 (CSRF). Servidor detenido al terminar.
 
-## Ola O1 completada y verificada (2026-10-21)
+## Ola O1 completada, integrada y publicada (2026-10-21)
 
-Rama de integración: **`integration/ola-o1`**. `main` sigue intacto en `12c58d5`, esperando el OK
-del usuario para el merge.
+**`main` = `427fc85`** (squash del PR #1, CI en verde a la primera). Repo privado:
+<https://github.com/freddystacio-lab/LiteClock> (`freddystacio-lab/LiteClock`, privado, SSH).
+
+Flujo que se repetirá en cada ola: los workers entregan en su rama → el coordinador verifica e
+integra en una rama de integración → se abre **PR** contra `main` → la CI corre (`vp install` →
+`void prepare` → `vp check` → `vp test` → `vp build`) → squash merge con la CI en verde.
+`main` no se toca sin autorización del usuario.
 
 | Tarjeta | Worker | Commits              | Resultado                                                                                                                                                    |
 | ------- | ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -55,6 +60,7 @@ del usuario para el merge.
 - `npx playwright test` → **12/12** E2E (móvil 390 px y escritorio 1280 px): login, marcado con
   PIN, hora y garantía visibles, cola offline y sincronización, avisos sin cámara o sin
   passkey, y sin desbordamiento horizontal a 360 px.
+- CI de GitHub: verde en la primera ejecución del PR #1.
 
 **Decisiones tomadas durante la revisión:**
 
@@ -69,7 +75,8 @@ del usuario para el merge.
 5. La hora oficial la define el servidor; el reloj del cliente solo informa y su desviación se
    guarda.
 
-Workers cerrados (`/exit` + `pane close`): solo queda el coordinador.
+Workers de O1 cerrados (`/exit` + `pane close`) y sus worktrees eliminados; sus ramas se
+conservan para trazabilidad.
 
 ## Aprobación pendiente de aplicar
 
