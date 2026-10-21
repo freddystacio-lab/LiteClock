@@ -132,8 +132,9 @@ rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()`
 
 - SHA final: `647abd9` — commit de implementación
   (`feat(04): PWA del trabajador con login, marcado, QR, passkey y cola offline`).
-  La sección de entrega se cerró en el commit siguiente, sobre la misma rama
-  `feat/04-pwa-trabajador`.
+  La rama `feat/04-pwa-trabajador` quedó por delante de `main` (merge `d2f9710`, con el
+  challenge de aserción de un solo uso) y esta sección de entrega se cerró en el commit
+  final de la rama.
 
 - Archivos tocados:
 
@@ -200,23 +201,24 @@ rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()`
 
 - Riesgos, dudas y decisiones pendientes:
 
-  1. **Ruta del challenge de aserción**: la tarjeta y la indicación del coordinador
-     dicen `POST /api/passkeys/assertion/options`, pero la base lo publica en
-     `routes/api/passkeys/assertion.ts` → `/api/passkeys/assertion` (verificado en vivo:
-     la ruta con `/options` responde 404). El cliente intenta la ruta documentada y cae a
-     la implementada si el servidor no la tiene. Conviene unificar: mover el archivo de
-     la ruta o corregir el texto de la tarjeta.
+  1. **Ruta del challenge de aserción**: al empezar, la base lo publicaba en
+     `/api/passkeys/assertion` (la ruta documentada `/api/passkeys/assertion/options`
+     respondía 404). El coordinador lo movió a `routes/api/passkeys/assertion/options.ts`
+     (commit `f096c0d`), que ya responde 200 con `{ challenge, expiresAt }`. El cliente
+     intenta la ruta documentada y cae a la anterior si el servidor no la tiene, así que
+     funciona con las dos versiones de la base.
   2. **El challenge se envía tal cual** (la cadena que emite el servidor, en hex). Lo
      contrasté con la implementación de la tarjeta 03 (`shared/marks/passkey.ts`,
      `canonicalChallenge`): el servidor compara `base64url(base64url-decodificar(challenge))`
      con el challenge del `clientDataJSON`, que es lo que produce el navegador cuando se
      le pasa esa misma cadena. Si la tarjeta 03 cambia esa comparación, hay que ajustar
      el cliente en un punto (`src/lib/passkey/passkey.ts`).
-  3. **Offline + passkey**: el challenge vive en una cookie firmada de 5 minutos, así que
-     una marca de passkey encolada sin conexión no se puede sincronizar después de ese
-     plazo (el servidor la rechaza con `EVIDENCIA_INVALIDA`; la cola la reintenta una vez
-     y la descarta con aviso, como manda la tarjeta). El modo offline real funciona con
-     PIN y con QR + biometría, que no compara challenge. Es consecuencia del contrato de
+  3. **Offline + passkey**: el challenge se guarda hasheado en la base y se consume al
+     marcar (`shared/auth/assertion-store.ts`, un solo uso, 5 minutos). Una marca de
+     passkey encolada sin conexión no se puede sincronizar después de ese plazo (el
+     servidor la rechaza con `EVIDENCIA_INVALIDA`; la cola la reintenta una vez y la
+     descarta con aviso, como manda la tarjeta). El modo offline real funciona con PIN y
+     con QR + biometría, que no compara challenge. Es consecuencia del contrato de
      challenge, no del cliente.
   4. **Falta el registro de passkeys** (tarjeta 11): hasta entonces la aserción falla y la
      UI lo dice con claridad ("este dispositivo todavía no tiene una passkey registrada").
@@ -246,3 +248,6 @@ rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()`
       limitación (el shell carga igual desde el service worker).
   11. No se tocó `docs/SESSION_HANDOFF.md`: lo actualiza el coordinador al integrar, y hay
       otra rama corriendo en paralelo.
+  12. **Modelo**: se usó el modelo gratuito de la sesión tal cual (`minimax-m3.1-flash-free`);
+      no hubo cambio de modelo porque el actual seguía respondiendo y no hubo errores de
+      cuota. Nada quedó a medias.
