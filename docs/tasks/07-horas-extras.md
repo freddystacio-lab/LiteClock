@@ -135,7 +135,138 @@ Reglas, en este orden:
 
 ## Entrega (la completa el trabajador)
 
-- SHA final:
+- SHA final: `df2a1b7` (implementación y pruebas) y el commit que agrega esta sección
+  (notas de entrega). Base de la rama: `af6808e` (`main` con las olas O1 y O2
+  integradas).
 - Archivos tocados:
+  - `shared/hours/calc.ts` (nuevo): la función pura `computeHours` con la firma que
+    fija el contrato, los tipos `MarkLike`, `ShiftLike`, `HoursPolicy`, `HoursSession`,
+    `HoursAnomaly` y los valores por defecto de la política.
+  - `shared/hours/calc.test.ts` (nuevo): 21 pruebas unitarias con la tabla completa de
+    casos, más redondeo, colación que no aplica, cambio de semana, semana que cruza la
+    medianoche, tolerancia, anomalías y aislamiento por sede.
+  - `shared/hours/contracts.ts` (nuevo): tipos que comparten el servidor y el navegador
+    (`HoursReport`, `VenueHoursReport`, `HoursDay`).
+  - `shared/hours/days.ts` (nuevo): agrupa las jornadas por día de la sede.
+  - `shared/hours/period.ts` (nuevo): resuelve el período pedido; sin fechas, la semana
+    actual de la sede (lunes a domingo en su zona).
+  - `shared/validation/hours.ts` (nuevo): esquemas valibot de la query.
+  - `routes/api/hours/index.ts` (nuevo): `GET /api/hours?from&to&staffId`.
+  - `routes/api/hours/venue.ts` (nuevo): `GET /api/hours/venue?from&to` (resumen de la
+    sede, permiso `report:read:venue`).
+  - `routes/api/hours/_hours.ts` (nuevo): persistencia (política de la sede, marcas,
+    turnos, personal con membresía activa).
+  - `src/features/hours/MyHoursScreen.tsx` (nuevo): "Mis horas" (total, regular, extra,
+    colación, anomalías y detalle por día, con navegación de semanas).
+  - `src/features/hours/VenueHoursScreen.tsx` (nuevo): "Horas de la sede" (totales del
+    local, anomalías y detalle por persona).
+  - `src/features/hours/styles/hours.css` (nuevo): estilos de las dos pantallas.
+  - `src/lib/api.ts` (modificado): rutas, tipos y cliente de las horas (`getHours`,
+    `getVenueHours`).
+  - `src/app/AppShell.tsx` (modificado): secciones "Mis horas" y "Horas sede" en la
+    navegación (cada una aparece solo si el permiso está en la sesión).
+  - `tests/api/hours.http.mjs` (nuevo): 16 pruebas de API por HTTP contra el servidor
+    de desarrollo de este worktree (`node --test`).
+  - `docs/tasks/07-horas-extras.md`: esta sección.
+  - No se tocó `db/schema.ts`, `db/migrations/`, `db/seed/**`, `package.json`,
+    `package-lock.json`, `env.ts`, `vite.config.ts`, `playwright.config.ts`, CI ni
+    `shared/auth/**`.
 - Comandos ejecutados y resultado:
+  - `vp env exec -- npx void prepare` → tipos de Void (`.void/tsconfig.json`),
+    necesario para `vp test` y `vp check` en un clon nuevo.
+  - `vp env exec -- npx void db push` y `vp env exec -- npx void db seed --yes` → base
+    D1 local del worktree (`.void/v3/d1`) con `venue-centro` y `venue-norte`.
+  - `vp check` → 153 archivos formateados, 0 avisos, 0 errores de lint, 0 errores de
+    tipos.
+  - `vp test` → 20 archivos, 145 pruebas, todas en verde (124 previas + 21 nuevas).
+  - `vp build` → OK (PWA con 10 entradas precache).
+  - `vp dev --port 5107 --strictPort` + `node --test tests/api/hours.http.mjs` → 16
+    pruebas de API en verde: 401 sin sesión en las dos rutas, 403 sin local activo,
+    403 al pedir las horas de otra persona, 403 al pedir el resumen de la sede sin
+    permiso, 400 por fecha inválida y por período invertido, aislamiento entre sedes y
+    caso feliz (1020 min trabajados, 60 de colación, 2 jornadas, 2 días) tanto para el
+    trabajador como para el supervisor y para el resumen de la sede.
+  - `node --test .tmp/api/shifts-5107.http.mjs` (copia de la suite de turnos con el
+    puerto 5107) → 36/36: la API de turnos sigue igual después de este cambio.
+  - Verificación de interfaz con Playwright (spec y configuración temporales en
+    `.tmp/`, sin tocar `playwright.config.ts`): 6/6 en móvil (390 px) y escritorio
+    (1280 px), más 360 px sin desbordamiento horizontal. Se comprobó que se ven los
+    totales, la colación, el detalle por día y una anomalía real (`SIN_SALIDA` sembrada
+    en la base local para la captura). Capturas en `.tmp/capturas/`.
+  - `git status` → el `package-lock.json` ya estaba modificado antes de empezar (npm
+    añade `hasInstallScript` a `better-sqlite3`): no es de esta tarjeta y no se
+    commitió.
 - Riesgos, dudas y decisiones pendientes:
+  1. **La fila 4 de la tabla no cuadra con sus propias entradas.** Dice "turno
+     09:00–18:00, entrada 09:00, salida 17:50 → 470 min menos 10 = 460", pero de 09:00
+     a 17:50 hay **530** min, no 470: con las reglas del enunciado el resultado es 520.
+     El 470 corresponde a una jornada de 7 h 50 (09:00–16:50 con turno hasta las 17:00),
+     que es la única lectura que da 460 con un desvío de 10 min. **No inventé una regla
+     para forzar 460**: apliqué las reglas 2–5 del enunciado, que reproducen exactamente
+     las otras siete filas, y dejé los dos números fijados en los tests (520 para las
+     entradas escritas en la tabla y 460 para la jornada de 7 h 50 que la fila describe).
+     Si el coordinator prefiere 460 tal cual, hay que decir cuál de las dos entradas
+     cambia.
+  2. **La colación solo se descuenta cuando la jornada coincide con el turno
+     planificado.** La regla 4 dice "si la duración de la sesión supera
+     `breakAfterMinutes`, se descuenta `breakMinutes`", pero las filas 3 y 4 de la tabla
+     piden "sin colación" con sesiones de 550 y 530 min. Para cumplir la tabla, la
+     colación se descuenta una vez por sesión solo si la entrada y la salida no se
+     desviaron del turno más allá de la tolerancia (o si no hay turno planificado). Es
+     además coherente: la desviación ya se descontó y no se descuenta dos veces.
+  3. **Dentro de la tolerancia, la marca equivale al borde del turno.** Es lo que hace
+     que la fila 1 dé 510 (9 h − 30) con una entrada a las 09:02 y un turno a las 09:00.
+     Fuera de la tolerancia manda la marca real (una entrada 6 min antes del turno
+     pierde esos 6 min).
+  4. **Los descuentos son el desvío completo, no solo la parte que pasa la
+     tolerancia.** Una salida 10 min antes del final pierde los 10 min completos (la
+     tolerancia decide si hay descuento, no cuánto).
+  5. **Una sesión abierta no cuenta horas.** La fila 3 no dice cuándo sale la persona:
+     se interpretó como sesión cerrada (si no, daría 0 min como la fila 7). La fila 7
+     queda fijada: `SIN_SALIDA`, la sesión abierta y 0 minutos.
+  6. **La semana y el día se asignan por el inicio de la jornada.** Una jornada que
+     cruza la medianoche cuenta en la semana (y en el día) en que empieza; es lo que
+     permite que el corte semanal y el detalle por día cuenten las mismas horas.
+  7. **Endpoint extra `GET /api/hours/venue`.** El contrato fija una sola ruta, pero la
+     pantalla "Horas de la sede" necesita el total del local y el detalle por persona:
+     se añadió este endpoint de solo lectura con `report:read:venue` y el mismo patrón
+     que `/api/shifts/venue`. Cada persona se calcula por separado porque el corte de
+     extras es semanal y por persona; el total de la sede es la suma.
+  8. **Forma de la respuesta.** No la fija el contrato: `GET /api/hours` devuelve
+     `{ staffId, staffName, venueId, venueName, timezone, from, to, workedMinutes,
+     regularMinutes, overtimeMinutes, breakMinutes, sessions, anomalies, days }` y
+     `GET /api/hours/venue` devuelve los totales de la sede más `staff[]`.
+  9. **El 404 del contrato no se puede ver en el servidor de desarrollo.** Void sirve
+     el `index.html` de la SPA cuando una ruta de API responde 404 en un GET (el
+     recurso estático no existe y cae al fallback de la SPA:
+     `node_modules/void/dist/runtime/routing.mjs`, `createAssetFallback`); en
+     producción la respuesta es el 404 en JSON. La ruta responde 404 como pide el
+     contrato ("Ese trabajador no pertenece a este local") y la prueba de API fija lo que
+     no puede pasar en ningún caso: que la respuesta incluya datos de otra sede.
+  10. **Las marcas se leen exactamente dentro del período.** Por eso la anomalía
+      `FUERA_DE_PERIODO` no aparece en la API (sí en la función pura, con sus tests): una
+      marca de la semana anterior no es una anomalía del cálculo de esta semana.
+  11. **Límites de lectura.** 1000 marcas y 500 turnos por persona y período: con más,
+      el cálculo se recorta en silencio (queda registrado como riesgo de la API).
+  12. **El detalle por día no reparte regular y extra.** El corte de extras es semanal,
+      no diario: el día muestra lo trabajado y la colación, y el reparto regular/extra
+      vive en los totales de la semana.
+  13. **`overtime_percent` se lee pero no se aplica.** El contrato de `computeHours` no
+      tiene campo de dinero: el porcentaje sirve para la remuneración, que es de otra
+      tarjeta. El valor sale de `venue_policies` sin modificarlo.
+  14. **Los valores por defecto de `venue_policies` no se tocan**: se leen tal cual y,
+      si la fila no existiera, se usarían los de la tabla de la tarjeta (5, 30, 300,
+      2700, 50, 1).
+  15. **Archivos compartidos con otras tarjetas.** `src/lib/api.ts` y
+      `src/app/AppShell.tsx` también los tocan la 04 y la 06: al integrar pueden
+      aparecer conflictos en la navegación (secciones nuevas) y en el cliente.
+  16. **Las pruebas de API no corren en `vp test`**: como en las tarjetas 03, 05 y 06,
+      el runtime de Workers no se puede cargar en Vitest, así que viven en
+      `tests/api/hours.http.mjs` y se corren con `node --test` con el servidor de
+      desarrollo en el puerto 5107. La CI solo corre las pruebas unitarias.
+  17. **`docs/SESSION_HANDOFF.md` no se tocó**: lo actualiza el coordinador al integrar
+      (las tarjetas paralelas lo comparten).
+  18. **Sin push, merge ni deploy.** La rama `feat/07-horas-extras` queda lista para
+      que el coordinador la revise e integre.
+  19. **Modelo:** se usó el modelo en curso de la sesión (MiniMax M3.1 Flash Free de
+      OpenCode) todo el tiempo; no hubo cambio de modelo ni uso de Codex.
