@@ -66,8 +66,11 @@ Reglas, en este orden:
 3. **Salida anticipada**: si la salida es más de `toleranceMinutes` **antes** del fin del turno
    planificado, se descuenta ese exceso. Sin turno planificado no se descuenta nada.
 4. **Colación**: dentro de cada sesión, si la duración de la sesión supera
-   `breakAfterMinutes`, se descuenta `breakMinutes` (una vez por sesión). Si la sesión dura
-   menos, no se descuenta nada.
+   `breakAfterMinutes` y la jornada **coincide con el turno planificado** (sin entrada ni
+   salida anticipada fuera de la tolerancia), se descuenta `breakMinutes` (una vez por
+   sesión). Si la jornada se desvía del turno más allá de la tolerancia, ese exceso ya se
+   descontó en los puntos 2 y 3 y la colación no vuelve a descontarse. Si la sesión dura
+   menos de `breakAfterMinutes`, no se descuenta nada.
 5. **Redondeo**: cada sesión se redondea a `roundToMinutes` (por defecto, al minuto, hacia
    arriba con `Math.ceil` sobre minutos).
 6. **Extras**: se suman los minutos trabajados por semana (lunes a domingo, en la zona de la
@@ -78,6 +81,15 @@ Reglas, en este orden:
    `SALIDA_SIN_ENTRADA`; una marca fuera de `[from, to]` produce `FUERA_DE_PERIODO` (no cuenta
    para el total pero no rompe el cálculo).
 
+> **Corrección del coordinador (2026-10-21).** La tabla de casos tenía un error aritmético:
+> de 09:00 a 17:50 son **530** minutos, no 470, así que el valor esperado de esa fila es 520
+> (y no 460). Además, la regla 4 decía "si la sesión supera 5 h" pero las filas 3 y 4 dicen
+> "sin colación": son incompatibles. Se adoptó la lectura que hace coherente la tabla: la
+> colación se descuenta cuando la jornada coincide con el turno; si hay entrada o salida
+> anticipada fuera de tolerancia, ese exceso ya se descontó y la colación no se vuelve a
+> descontar. Con la regla literal ("siempre colación si supera 5 h") esa fila daría 490 en
+> lugar de 520.
+
 ### Tabla de casos que los tests deben fijar
 
 | Caso               | Entrada                                        | Resultado esperado                                                                     |
@@ -85,7 +97,7 @@ Reglas, en este orden:
 | Jornada completa   | turno 09:00–18:00, entrada 09:02, salida 18:00 | `workedMinutes` = 9 h − 30 min de colación = 510                                       |
 | Turno corto        | turno 09:00–13:00, entrada 09:00, salida 13:00 | 240 min, sin colación (no supera 5 h)                                                  |
 | Entrada anticipada | turno 09:00, entrada 08:50                     | 540 min menos 10 min de exceso = 530, sin colación                                     |
-| Salida anticipada  | turno 09:00–18:00, entrada 09:00, salida 17:50 | 470 min menos 10 = 460, sin colación                                                   |
+| Salida anticipada  | turno 09:00–18:00, entrada 09:00, salida 17:50 | 530 min menos 10 = 520, sin colación                                                   |
 | Sin turno          | entrada 09:00, salida 17:00                    | 480 − 30 = 450                                                                         |
 | Extras             | 6 días de 9 h (540 min c/u) en una semana      | `workedMinutes` = 3240 − 6×30 = 3060; `regularMinutes` = 2700; `overtimeMinutes` = 360 |
 | Sin salida         | solo `entry`                                   | `anomalies` incluye `SIN_SALIDA`; la sesión queda abierta y **no** cuenta horas        |
