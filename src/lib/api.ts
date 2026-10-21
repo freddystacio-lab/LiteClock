@@ -21,6 +21,7 @@ export type ApiPath =
   | "/api/session/venue"
   | "/api/marks"
   | "/api/marks/sync"
+  | "/api/qr/issue"
   | "/api/passkeys"
   | "/api/passkeys/assertion"
   | "/api/passkeys/assertion/options";
@@ -276,10 +277,27 @@ export async function listMarks(
   return Array.isArray(body) ? body : [];
 }
 
+/** Token QR emitido por el servidor para la sede de la sesión. */
+export type QrTokenIssue = { token: string; expiresAt: number };
+
 /** Lista las passkeys registradas en el servidor. */
 export async function listPasskeys(): Promise<PasskeySummary[]> {
   const body = await request<PasskeySummary[]>("/api/passkeys");
   return Array.isArray(body) ? body : [];
+}
+
+/**
+ * Pide un token QR de un solo uso para la pantalla del local.
+ *
+ * El token se pide con la sesión del supervisor y la sede sale del servidor:
+ * el cliente nunca elige el local del token.
+ */
+export async function issueQrToken(): Promise<QrTokenIssue> {
+  const body = await request<QrTokenIssue>("/api/qr/issue", { method: "POST", body: {} });
+  return {
+    token: body.token,
+    expiresAt: body.expiresAt,
+  };
 }
 
 /**

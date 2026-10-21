@@ -1,0 +1,122 @@
+/* Pantalla QR del local: se mira a distancia, con un solo elemento protagonista. */
+
+.venue-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  width: 100%;
+  max-width: 60rem;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  text-align: center;
+}
+
+.venue-qr-state {
+  justify-content: center;
+  gap: 1rem;
+}
+
+.venue-qr-title {
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  font-weight: 800;
+}
+
+.venue-qr-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+
+.venue-qr-venue {
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.venue-qr-hint {
+  font-size: clamp(1rem, 2.6vw, 1.6rem);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.venue-qr-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.venue-qr-code {
+  width: min(82vmin, 34rem);
+  max-width: 100%;
+  padding: clamp(0.5rem, 1.5vw, 1rem);
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 45%);
+}
+
+.venue-qr-code svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.venue-qr-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(82vmin, 34rem);
+  max-width: 100%;
+  min-height: 40vmin;
+  padding: 1rem;
+  font-size: clamp(1.1rem, 3vw, 1.8rem);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.venue-qr-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.venue-qr-countdown {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.venue-qr-countdown-value {
+  font-size: clamp(3rem, 12vw, 7rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-qr-countdown-unit {
+  font-size: clamp(1.5rem, 5vw, 3rem);
+}
+
+.venue-qr-countdown-label {
+  font-size: clamp(1rem, 2.6vw, 1.6rem);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.venue-qr-token {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: clamp(0.95rem, 2.4vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
