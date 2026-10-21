@@ -151,7 +151,99 @@ Query: `from` (epoch ms, opcional), `to` (epoch ms, opcional), `staffId` (opcion
 
 ## Entrega (la completa el trabajador)
 
-- SHA final:
+- SHA final: `2f6ab62` (implementación inicial) y `8bbb350` (correcciones: challenge de un solo
+  uso en base y offline solo con PIN). El merge de `main` (`e5a8e49`) queda como base de la
+  rama.
 - Archivos tocados:
+  - `shared/validation/marks.ts` (nuevo): esquemas valibot del cuerpo de `POST /api/marks`,
+    del lote de `POST /api/marks/sync` y de la query de `GET /api/marks`.
+  - `shared/marks/contracts.ts` (nuevo): métodos, garantías (misma correspondencia exacta que
+    el check `marks_method_assurance_check`), límites (72 h, 50 marcas, 300 s, 5 intentos) y
+    formas de evidencia.
+  - `shared/marks/clock.ts` (nuevo): `clockSkewSeconds`, `exceedsSkewLimit` y `skewNote`.
+  - `shared/marks/qr.ts` (nuevo): `hashQrToken` (SHA-256 hex) y `evaluateQrToken`
+    (existe, misma sede, no usado, no vencido).
+  - `shared/marks/pin.ts` (nuevo): `verifyPin` con suma de `failed_attempts` y bloqueo de
+    15 minutos en el quinto fallo (`verifyPassword` de `better-auth/crypto`).
+  - `shared/marks/passkey.ts` (nuevo): verificación de la aserción con
+    `verifyAuthenticationResponse` de `@simplewebauthn/server` v14, extracción del challenge
+    (`challengeFromEvidence`) y regla del contador.
+  - `shared/marks/evidence.ts` (nuevo): `parseEvidence` y `verifyEvidence` (decide por método
+    qué cambio debe persistir el servidor).
+  - `shared/marks/idempotency.ts` (nuevo): idempotencia por `clientEventId` con verificación
+    del propietario y forma exacta de la respuesta.
+  - `shared/marks/offline.ts` (nuevo): ventana de 72 h.
+  - `shared/marks/*.test.ts` (nuevos): 47 pruebas unitarias de la lógica pura (Vitest).
+  - `routes/api/marks/index.ts` (nuevo): `POST /api/marks` y `GET /api/marks`.
+  - `routes/api/marks/sync.ts` (nuevo): `POST /api/marks/sync`.
+  - `routes/api/marks/_marks.ts` (nuevo): glue de persistencia de las marcas (los archivos que
+    empiezan con `_` no son rutas), consumo del challenge de un solo uso y su mensaje de error.
+  - `tests/api/marks.http.mjs` (nuevo): 43 pruebas de API por HTTP contra el servidor de
+    desarrollo de este worktree (`node --test`).
+  - `tests/support/passkey.ts` (nuevo): credencial WebAuthn sintética (ES256 real) para las
+    pruebas unitarias y HTTP.
+  - `docs/tasks/03-marcado.md`: esta sección.
+  - Base integrada desde `main`: `1397581` (API de sesión), `13549aa` (tarjeta 11),
+    `8503e8f` (cookie de challenge), `f096c0d` (tabla `assertion_challenges` y
+    `shared/auth/assertion-store.ts`), `dee2d44` (contrato actualizado de esta tarjeta) y
+    `e5a8e49` (merge). No se tocó `shared/auth/**`, `db/schema.ts`, `db/migrations/`,
+    `package.json`, `env.ts` ni `vite.config.ts`. Las tarjetas 04 y 11 quedan como en `main`.
 - Comandos ejecutados y resultado:
+  - `vp check` → 74 archivos formateados, 0 warnings, 0 errores de lint, 0 errores de tipos.
+  - `vp test` → 8 archivos, 47 tests, todos en verde (lógica pura de `shared/marks/**`).
+  - `vp build` → OK (PWA con 9 entradas precache).
+  - `vp env exec -- npx void db push` y `vp env exec -- npx void db seed --yes` → base D1 local
+    de este worktree (`.void/v3/d1/...`) con la tabla `assertion_challenges`, sin tocar la base
+    de la raíz.
+  - `vp dev --port 5103 --strictPort` + `node --test tests/api/marks.http.mjs` → 43 tests de
+    API en verde (401 sin sesión, 403 sin permiso, 201 con los tres métodos, 409 con evidencia
+    inválida, 429 con PIN bloqueado, 401 de challenge no emitido/vencido/ajeno/reusado, sync
+    con lote mixto y con métodos no PIN rechazados, aislamiento por sede).
+  - `git status` → `package-lock.json` sin cambios (se revirtió el marcador `hasInstallScript`
+    que dejó `vp install`).
 - Riesgos, dudas y decisiones pendientes:
+  1. **Nombre del archivo de pruebas de API.** El contrato pedía `tests/api/marks.test.ts`, pero
+     el runtime de Workers no se puede cargar dentro de Vitest (por indicación del
+     coordinador, las pruebas de API van por HTTP con `node:test`). Como `vite.config.ts` está
+     fuera de alcance y su `include` es `tests/**/*.test.ts`, un `.test.ts` lo recogería Vitest
+     y fallaría. Por eso el archivo es `tests/api/marks.http.mjs` (no lo recoge Vitest) y se
+     ejecuta con `node --test tests/api/marks.http.mjs` con el dev server en el puerto 5103.
+     En CI (`vp test`) solo corren las 47 pruebas unitarias: las de API requieren el servidor.
+  2. **Acceso a la base.** Las rutas usan `authDatabase(c)` de `shared/auth/database.ts` (sesión
+     D1 `first-primary`) en lugar del `db` de `void/db` que sugería el contrato: `void/db` parte
+     en `first-unconstrained` y las decisiones de permiso y aislamiento deben ver de inmediato
+     una revocación (lo dice el propio comentario de la base). Misma base y mismo esquema.
+  3. **`venueId` en el cuerpo.** El esquema es `strictObject`, pero declara `venueId` opcional
+     para que la regla 3 se cumpla literally: si el cliente lo envía se ignora y la sede sale
+     siempre de la sesión. `staffId` no se acepta (marcar en behalf es de la tarjeta 08).
+  4. **Hash del token QR.** La base solo guarda el hash y el contrato no fija el algoritmo: se
+     usa SHA-256 en hexadecimal, expuesto como `hashQrToken` en `shared/marks/qr.ts`. La tarjeta
+     05 (QR dinámico) debe emitir el token con ese mismo helper o la verificación fallará.
+  5. **Challenge de un solo uso.** La marca con passkey consume el challenge con
+     `consumeChallenge` (tabla `assertion_challenges`) **antes** de validar la firma: solo
+     sigue con `ok`; `unknown`, `expired`, `used` u `other_staff` devuelven 401. El challenge
+     que se pasa como `expectedChallenge` es el de la base (el que la aserción trae y que la
+     base acaba de reconocer). La cookie firmada `liteclock.assertion` ya no se usa para
+     decidir: la base es la fuente de verdad; el servidor la borra igual tras marcar.
+  6. **Offline solo con PIN.** `POST /api/marks/sync` rechaza con `EVIDENCIA_INVALIDA` las
+     marcas `passkey` y `qr_biometric`: el challenge caduca a los 5 minutos y el token de QR a
+     los 60 segundos, así que sin conexión no se pueden verificar. La PWA (tarjeta 04) debe
+     avisar de que offline exige PIN (garantía baja).
+  7. **Origen y RP ID.** `expectedOrigin` y `expectedRPID` se toman de la URL de la petición
+     (mismo criterio que la tarjeta 11). En producción, si la app se sirve bajo otro dominio
+     que el de la petición, hay que revisarlo.
+  8. **Respuesta de `GET /api/marks`.** El contrato no fija la forma: se devuelve la marca con
+     `venueId`, `staffId`, `clientMarkedAt`, `deviceId`, `clientEventId` y `note`; nunca se
+     devuelve `evidence`. El límite es de 500 filas por respuesta y el orden es ascendente por
+     `marked_at`.
+  9. **Contador de passkey.** Regla aplicada: si la credencial o la aserción usan contador, el
+     nuevo debe ser mayor (si no, 409); si ambos son 0 (iPhone/Android) la marca se acepta y
+     el contador sigue en 0.
+  10. **PIN bloqueado.** Tras el quinto fallo la credencial queda bloqueada 15 minutos y las
+      peticiones con PIN devuelven 429 `RATE_LIMITED` hasta que venza `locked_until`.
+  11. **Códigos de error.** `EVIDENCIA_INVALIDA` es el motivo de rechazo del lote de
+      sincronización; en HTTP los rechazos de evidencia usan los códigos declarados en
+      `shared/auth/contracts.ts` (401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 409 `CONFLICT`), que
+      no incluyen `EVIDENCIA_INVALIDA` y ese archivo está fuera de alcance.
+  12. **Sin push, merge ni deploy.** La rama `feat/03-marcado` queda lista para que el
+      coordinador la revise e integre.
