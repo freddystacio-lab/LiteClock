@@ -84,7 +84,7 @@ Reglas que no se negocian:
 
 ## Entrega (la completa el trabajador)
 
-- SHA final: (se completa al cerrar; HEAD de esta rama)
+- SHA final: `c380a1c` (HEAD de `feat/08-panel-supervisor`)
 - Archivos tocados:
   - API: `routes/api/supervisor/_supervisor.ts` (persistencia), `marks.ts` (GET lista +
     POST behalf), `corrections.ts` (GET lista + POST crear), `corrections/[id]/review.ts`
