@@ -1,0 +1,305 @@
+/**
+ * Cliente HTTP del PWA del trabajador.
+ *
+ * - El transporte es el `fetch` de `void/client`: mismo cliente que usa el resto de la
+ *   app, con `FetchError` y cuerpo JSON ya parseado.
+ * - El mapa de rutas de Void (`RouteMap`) se genera a partir de `routes/`, y en esta
+ *   rama todavía no existe (lo implementa la tarjeta 03). Por eso las rutas están en
+ *   una unión cerrada y el `as never` se aplica en un único punto: cuando la tarjeta
+ *   03 integre sus rutas, se quita el cast y se recupera el tipado de extremo a
+ *   extremo sin tocar el resto del cliente.
+ */
+import { fetch as voidFetch, FetchError } from "void/client";
+import type { ApiErrorBody, ErrorCode, PublicUser, Role } from "../../shared/auth/contracts";
+
+/** Rutas que consume el PWA del trabajador. */
+export type ApiPath =
+  | "/api/auth/sign-in/email"
+  | "/api/auth/sign-out"
+  | "/api/auth/get-session"
+  | "/api/session"
+  | "/api/session/venue"
+  | "/api/marks"
+  | "/api/marks/sync"
+  | "/api/passkeys"
+  | "/api/passkeys/assertion"
+  | "/api/passkeys/assertion/options";
+
+export type MarkKind = "entry" | "exit";
+export type MarkMethod = "passkey" | "qr_biometric" | "pin";
+export type Assurance = "high" | "medium" | "low";
+
+/** Evidencia de una aserción WebAuthn (base64url), según la tarjeta 03. */
+export type PasskeyEvidence = {
+  credentialId: string;
+  clientDataJSON: string;
+  authenticatorData: string;
+  signature: string;
+  userHandle?: string;
+};
+
+/** Evidencia del método QR + biometría, según la tarjeta 03. */
+export type QrBiometricEvidence = {
+  qrToken: string;
+  userVerified: boolean;
+  authenticatorAttachment?: string;
+};
+
+/** Evidencia del método PIN, según la tarjeta 03. */
+export type PinEvidence = { pin: string };
+
+export type MarkEvidence = PasskeyEvidence | QrBiometricEvidence | PinEvidence;
+
+export type MarkRequest = {
+  kind: MarkKind;
+  method: MarkMethod;
+  deviceId: string;
+  clientMarkedAt?: number;
+  clientEventId?: string;
+  evidence: MarkEvidence;
+};
+
+/** Respuesta 201 de `POST /api/marks` y forma de cada marca en `GET /api/marks`. */
+export type MarkSummary = {
+  id: string;
+  kind: MarkKind;
+  method: MarkMethod;
+  assurance: Assurance;
+  markedAt: number;
+  offline: boolean;
+  clockSkewSeconds: number | null;
+};
+
+/** Marca que viaja en la cola offline y en `POST /api/marks/sync`. */
+export type SyncMark = {
+  clientEventId: string;
+  kind: MarkKind;
+  method: MarkMethod;
+  deviceId: string;
+  clientMarkedAt: number;
+  evidence: MarkEvidence;
+};
+
+export type SyncAccepted = {
+  clientEventId: string;
+  id: string;
+  markedAt: number;
+  clockSkewSeconds: number | null;
+};
+
+export type SyncRejectionReason = "FUERA_DE_VENTANA" | "EVIDENCIA_INVALIDA";
+
+export type SyncRejection = { clientEventId: string; reason: SyncRejectionReason };
+
+export type SyncResponse = {
+  accepted: SyncAccepted[];
+  rejected: SyncRejection[];
+};
+
+/** Sede de la sesión. La forma replica `VenueMembership` de `shared/auth/contracts.ts`. */
+export type SessionVenue = { id: string; name: string; role: Role };
+
+/**
+ * Contexto de sesión. Replica `SessionContext` de `shared/auth/session.ts`; ese módulo
+ * no se importa en el navegador porque arrastra el runtime de Workers.
+ */
+export type SessionContext = {
+  authenticated: boolean;
+  user: PublicUser | null;
+  venues: SessionVenue[];
+  activeVenue: SessionVenue | null;
+  permissions: readonly string[];
+  needsVenueSelection: boolean;
+};
+
+export type PasskeySummary = {
+  id: string;
+  credentialId: string;
+  deviceLabel: string;
+  createdAt: number | null;
+  lastUsedAt: number | null;
+};
+
+export type ApiErrorCode = ErrorCode | "NETWORK_ERROR" | "ENDPOINT_MISSING";
+
+/** Challenge de aserción emitido por el servidor (cookie firmada `liteclock.assertion`). */
+export type AssertionChallenge = { challenge: string; expiresAt: number };
+
+/** Error de API con mensaje apto para mostrar en pantalla. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+
+  constructor(message: string, status: number, code: ApiErrorCode) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const MESSAGES_BY_STATUS: Record<number, string> = {
+  400: "Revisa los datos ingresados.",
+  401: "Inicia sesión para continuar.",
+  403: "No tienes permiso para esta operación.",
+  404: "El servidor no implementó este endpoint.",
+  409: "La solicitud entra en conflicto con el estado actual.",
+  429: "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+  500: "El servidor no pudo completar la solicitud.",
+};
+
+function messageForStatus(status: number): string {
+  return MESSAGES_BY_STATUS[status] ?? "No se pudo completar la solicitud.";
+}
+
+function toApiError(error: unknown): ApiError {
+  if (error instanceof FetchError) {
+    const status = error.status ?? 0;
+    const body = error.data as Partial<ApiErrorBody> | undefined;
+    const code = body?.error?.code;
+    const message = body?.error?.message ?? messageForStatus(status);
+    const fallback: ApiErrorCode =
+      status === 0 ? "NETWORK_ERROR" : status === 404 ? "ENDPOINT_MISSING" : "INTERNAL_ERROR";
+    return new ApiError(message, status, code ?? fallback);
+  }
+  if (error instanceof TypeError) {
+    return new ApiError("No hay conexión con el servidor.", 0, "NETWORK_ERROR");
+  }
+  return new ApiError("No se pudo completar la solicitud.", 0, "NETWORK_ERROR");
+}
+
+type RequestOptions = {
+  method?: "GET" | "POST";
+  body?: unknown;
+  query?: Record<string, string>;
+};
+
+async function request<T>(path: ApiPath, options: RequestOptions = {}): Promise<T> {
+  try {
+    const result = await voidFetch(
+      path as never,
+      {
+        method: options.method ?? "GET",
+        body: options.body,
+        query: options.query,
+      } as never,
+    );
+    // Una ruta que no existe en el servidor devuelve el index.html del SPA: no es JSON.
+    if (typeof result === "string") {
+      throw new ApiError(
+        "El servidor todavía no implementa este endpoint.",
+        404,
+        "ENDPOINT_MISSING",
+      );
+    }
+    return result as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw toApiError(error);
+  }
+}
+
+/** Inicia sesión con correo y contraseña. Nunca registra las credenciales. */
+export async function signIn(email: string, password: string): Promise<PublicUser> {
+  const body = await request<{ user?: PublicUser }>("/api/auth/sign-in/email", {
+    method: "POST",
+    body: { email, password },
+  });
+  if (!body.user) {
+    throw new ApiError("El servidor no devolvió la sesión.", 500, "INTERNAL_ERROR");
+  }
+  return body.user;
+}
+
+/** Cierra la sesión en el servidor. */
+export async function signOut(): Promise<void> {
+  await request<{ success?: boolean }>("/api/auth/sign-out", { method: "POST", body: {} });
+}
+
+/** Lee la sesión de Better Auth (sin sedes). */
+export async function getAuthSession(): Promise<PublicUser | null> {
+  const body = await request<{ user?: PublicUser | null }>("/api/auth/get-session");
+  return body.user ?? null;
+}
+
+/**
+ * Lee el contexto de sesión: usuario, sedes disponibles y sede activa.
+ * La sede activa sale de la cookie firmada del servidor, nunca del cliente.
+ * Sin sesión, el servidor responde 401 y aquí se devuelve el contexto vacío.
+ */
+export async function getSessionContext(): Promise<SessionContext> {
+  try {
+    return await request<SessionContext>("/api/session");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return {
+        authenticated: false,
+        user: null,
+        venues: [],
+        activeVenue: null,
+        permissions: [],
+        needsVenueSelection: false,
+      };
+    }
+    throw error;
+  }
+}
+
+/** Elige la sede activa. El servidor la guarda en la cookie firmada. */
+export async function selectVenue(venueId: string): Promise<SessionVenue> {
+  const body = await request<{ activeVenue: SessionVenue }>("/api/session/venue", {
+    method: "POST",
+    body: { venueId },
+  });
+  return body.activeVenue;
+}
+
+/** Envía una marca y devuelve la garantía que decidió el servidor. */
+export async function createMark(mark: MarkRequest): Promise<MarkSummary> {
+  return request<MarkSummary>("/api/marks", { method: "POST", body: mark });
+}
+
+/** Sincroniza un lote de marcas creadas sin conexión. */
+export async function syncMarks(marks: SyncMark[]): Promise<SyncResponse> {
+  const body = await request<SyncResponse>("/api/marks/sync", { method: "POST", body: { marks } });
+  return { accepted: body.accepted ?? [], rejected: body.rejected ?? [] };
+}
+
+/** Lista las marcas visibles para la sesión. */
+export async function listMarks(
+  params: { from?: number; to?: number } = {},
+): Promise<MarkSummary[]> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  const body = await request<MarkSummary[]>("/api/marks", { query });
+  return Array.isArray(body) ? body : [];
+}
+
+/** Lista las passkeys registradas en el servidor. */
+export async function listPasskeys(): Promise<PasskeySummary[]> {
+  const body = await request<PasskeySummary[]>("/api/passkeys");
+  return Array.isArray(body) ? body : [];
+}
+
+/**
+ * Pide al servidor un challenge de aserción.
+ *
+ * La tarjeta documenta `POST /api/passkeys/assertion/options`, pero la base lo publica
+ * en `routes/api/passkeys/assertion.ts` (ruta `/api/passkeys/assertion`). Se intenta la
+ * ruta documentada y, si el servidor no la tiene, la implementada: el challenge lo emite
+ * el servidor en ambos casos y deja la cookie firmada `liteclock.assertion`.
+ */
+export async function requestAssertionChallenge(): Promise<AssertionChallenge> {
+  try {
+    return await request<AssertionChallenge>("/api/passkeys/assertion/options", {
+      method: "POST",
+      body: {},
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "ENDPOINT_MISSING") {
+      return request<AssertionChallenge>("/api/passkeys/assertion", { method: "POST", body: {} });
+    }
+    throw error;
+  }
+}
