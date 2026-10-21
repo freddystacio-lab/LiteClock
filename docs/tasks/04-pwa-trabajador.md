@@ -56,6 +56,13 @@ passkey no está disponible; en ese caso el método `qr_biometric` se envía con
 `userVerified: false` **solo si el servidor lo acepta**, y la UI muestra la garantía real que
 devolvió el servidor. Nunca inventes una garantía.
 
+**Antes de asertar una passkey, pide un challenge al servidor**: `POST
+/api/passkeys/assertion/options` (ya existe en la base) devuelve `{ challenge, expiresAt }` y
+deja una cookie HttpOnly firmada `liteclock.assertion` que el navegador guarda solo. El
+servidor compara ese challenge con el de la aserción: sin challenge vigente, la marca se
+rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()` con
+`userVerification: "required"` → `POST /api/marks`.
+
 ### Cola offline (obligatoria)
 
 - Índice IndexedDB `liteclock-offline`, almacén `marks`, clave `clientEventId` (UUID v4).
