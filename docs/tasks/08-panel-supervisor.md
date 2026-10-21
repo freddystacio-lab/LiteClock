@@ -84,7 +84,51 @@ Reglas que no se negocian:
 
 ## Entrega (la completa el trabajador)
 
-- SHA final:
+- SHA final: (se completa al cerrar; HEAD de esta rama)
 - Archivos tocados:
+  - API: `routes/api/supervisor/_supervisor.ts` (persistencia), `marks.ts` (GET lista +
+    POST behalf), `corrections.ts` (GET lista + POST crear), `corrections/[id]/review.ts`
+    (aprobar/rechazar).
+  - Lógica pura: `shared/supervisor/panel.ts` + `panel.test.ts` (distintivos, filtro
+    "solo llamativas", aplicación de una corrección).
+  - Validación: `shared/validation/supervisor.ts` (query de marcas, behalf, corrección,
+    review; reutiliza `epochMs`/`markKind` de `validation/marks.ts`).
+  - Pantalla: `src/features/supervisor/SupervisorScreen.tsx` + `styles/supervisor.css`;
+    ruta directa `/supervisor` en `src/App.tsx` con `SupervisorRoute.tsx` (login y cambio
+    de sede en la ruta directa); navegación "Supervisión" en `src/app/AppShell.tsx`.
+  - Cliente HTTP: `src/lib/api.ts` (tipos y funciones del panel).
+  - Pruebas: `tests/api/supervisor.http.mjs` (34 pruebas HTTP, patrón de las suites 03/05/06).
 - Comandos ejecutados y resultado:
+  - `vp env exec -- npx void db push` + `void db seed --yes` + `void prepare` → base local
+    del worktree aplicada y sembrada.
+  - Dev server `vp dev --port 5108 --strictPort` + `node --test tests/api/supervisor.http.mjs`
+    → **34/34 en verde** (401 sin sesión; 403 trabajador y sin local activo; 404 marcas y
+    correcciones de otra sede; 400 motivo vacío; 201/200 casos felices; aprobación cambia la
+    marca una sola vez con 409 al re-revisar y escribe `audit_log`; la "corrección trampa"
+    sobre una marca de la otra sede responde 404 y no aplica nada).
+  - Verificación UI con Playwright (capturas en `.tmp/`, escritorio 1280 px y móvil 390 px):
+    sin overflow horizontal (delta 0 px), garantía Alta/Media/Baja visible, distintivo "En
+    behalf" visible, motivo vacío de behalf muestra el mensaje de la tarjeta, el trabajador
+    entra a `/supervisor` y ve el aviso 403 sin datos. Los dos errores 401 en consola son el
+    sondeo de sesión previo al login (flujo esperado en la ruta directa).
+  - `vp check` → 0 errores de formato, lint y tipos. `vp test` → 135 tests en verde (20
+    archivos; incluye 11 nuevos del módulo del panel). `vp build` → OK (PWA, 10 precache).
 - Riesgos, dudas y decisiones pendientes:
+  1. **Corrección sin cambios**: `new_values` vacío (sin hora ni tipo) responde 400. El
+     contrato no lo prohibía explícitamente, pero una corrección que no cambia nada
+     dejaría una revisión sin efecto; se eligió rechazarla con mensaje claro.
+  2. **Auditoría**: se escribe `audit_log` en las tres acciones del supervisor (marca en
+     behalf, aprobación y rechazo). El contrato exigía las dos primeras; el rechazo se
+     añadió por el criterio de aceptación "Cada acción queda en audit_log". Crear la
+     corrección NO escribe auditoría: la propia fila `corrections` es el registro.
+  3. **Aislamiento por sede**: los `staffId` de otra sede responde 403 "no pertenece"
+     (mismo mensaje que `GET /api/shifts`), no 404; las marcas y correcciones de otra
+     sede sí responden 404 exacto, como pide el contrato.
+  4. **Orden de la lista**: las marcas del panel van de la más reciente a la más antigua
+     (elección de pantalla); el contrato no fijaba orden.
+  5. Un supervisor puede aprobar una corrección que él mismo pidió sobre una marca de su
+     sede (la semilla ya lo modela). La regla "no puede aprobar una corrección pedida por
+     él sobre una marca de otra sede" queda garantizada por el filtro de sede en crear y
+     revisar (la prueba de la trampa lo fija).
+  6. `note` de behalf y `reason` de corrección: máximo 500 caracteres (mismo tope que el
+     check de la base para `corrections.reason`).
