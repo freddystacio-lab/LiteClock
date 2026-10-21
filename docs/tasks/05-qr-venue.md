@@ -30,10 +30,11 @@ emite el token y la renovación automática.
 - Ruta: `/venue/qr` (página React). Requiere sesión con `qr:manage`.
 - Pide un token nuevo a `POST /api/qr/issue` al cargar, y **cada 30 s** (la mitad de la vida
   del token), con un temporizador visible de cuenta regresiva.
-- Dibuja el QR del token. **Dependencia pendiente de aprobación del coordinador**: si el
-  paquete de codificación de QR no está instalado, **no lo instales**: usa el texto del token
-  en grande y un bloque "código para escribir" con el token agrupado, y deja anotado en el
-  informe que falta la librería de codificación (el coordinador la aprueba e instala).
+- Dibuja el QR del token con `qrcode-generator` (**ya está instalado**, versión 2.0.4, sin
+  dependencias): `qrcode(typeNumber, errorCorrectionLevel)` y luego `createSvgTag()` o
+  `createDataURL()`. Tipo 0 y nivel de corrección M alcanzan de sobra para un token de 32 bytes.
+  **No instales nada más.** Como alternativa al SVG, el texto del token en grande y agrupado
+  puede mostrarse debajo como respaldo.
 - Muestra la sede activa y un aviso: "Muestra en una pantalla visible del local".
 - No mostrar nunca el token de otro local: el token se pide con la sesión del supervisor y la
   sede sale de la sesión.

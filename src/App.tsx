@@ -1,10 +1,14 @@
-import "./App.css";
+import "./app/styles/app.css";
+import { AppShell } from "./app/AppShell";
+import { OfflineProvider } from "./app/OfflineProvider";
+import { AuthProvider } from "./features/auth/AuthProvider";
 
 export default function App() {
   return (
-    <main className="app-shell">
-      <h1>LiteClock</h1>
-      <p>Registro de entrada y salida de trabajadores.</p>
-    </main>
+    <OfflineProvider>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </OfflineProvider>
   );
 }
