@@ -263,6 +263,7 @@ export const passkeys = sqliteTable(
     publicKey: text("public_key").notNull(),
     counter: integer("counter").notNull().default(0),
     deviceType: text("device_type"),
+    deviceLabel: text("device_label"),
     backedUp: integer("backed_up", { mode: "boolean" }).notNull().default(false),
     transports: text("transports"),
     aaguid: text("aaguid"),

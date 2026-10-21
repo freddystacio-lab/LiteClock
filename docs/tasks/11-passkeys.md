@@ -1,7 +1,7 @@
 # 11 · Registro y revocación de passkeys (servidor)
 
 - Estado: pendiente
-- Fase: paralela (O2)
+- Fase: paralela (O4)
 - Ejecutor: free (OpenCode gratuito)
 - Depende de: 03
 - Rama: feat/11-passkeys
@@ -18,11 +18,6 @@ tarjeta cierra el ciclo: crear la credencial y administrarla.
 > challenge de aserción, lo guarda en la cookie firmada `liteclock.assertion` y **en la base**
 > solo su hash (`assertion_challenges`), para poder consumirlo de un solo uso
 > (`shared/auth/assertion-store.ts`). La tarjeta 03 lo consume al verificar la aserción.
-> Esta tarjeta cubre el **registro**, el **listado** y la **revocación**.
-
-> **Ya está en la base (no lo repitas):** `POST /api/passkeys/assertion/options` emite el
-> challenge de aserción y lo guarda en la cookie firmada `liteclock.assertion`
-> (`shared/auth/assertion-cookie.ts`). La tarjeta 03 lo consume al verificar la aserción.
 > Esta tarjeta cubre el **registro**, el **listado** y la **revocación**.
 
 ## Contrato (obligatorio)
@@ -54,10 +49,10 @@ tarjeta cierra el ciclo: crear la credencial y administrarla.
 
 - Lista las passkeys del trabajador de la sesión: `{ id, credentialId, deviceLabel, createdAt,
   lastUsedAt }`. Nunca de otras personas.
-- La tabla `passkeys` no tiene columna `device_label`: **no cambies el esquema** (es del
-  coordinador). Guarda la etiqueta en la evidencia o déjala pendiente en el informe.
-- La tabla `passkeys` no tiene columna `device_label`: **no cambies el esquema** (es del
-  coordinador). Guarda la etiqueta en la evidencia o déjala pendiente en el informe.
+- La columna `device_label` **ya existe** (la añadió el coordinador en la migración
+  `20261021235230`): guarda ahí el `deviceLabel` del cuerpo. No cambies el esquema.
+- La columna `device_label` **ya existe** (la añadió el coordinador en la migración
+  `20261021235230`): guarda ahí el `deviceLabel` del cuerpo. No cambies el esquema.
 
 ### `DELETE /api/passkeys/:id`
 

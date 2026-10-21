@@ -11,7 +11,7 @@
 ## Objetivo
 
 Que un supervisor vea un resumen del período (personas, días, horas, extras, anomalías) y
-exporte a CSV los datos que necesita para 계획illa o análisis. Al terminar debe existir la
+exporte a CSV los datos que necesita para planilla o análisis. Al terminar debe existir la
 vista de resumen y la exportación con los filtros correctos y el aislamiento por sede.
 
 ## Contrato (obligatorio)

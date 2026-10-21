@@ -1,0 +1,1 @@
+ALTER TABLE `passkeys` ADD `device_label` text;
