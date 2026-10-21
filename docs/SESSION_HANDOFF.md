@@ -140,6 +140,30 @@ La primera sesión de este worker se perdió (se reinició el TUI) y no llegó a
 relanzó en el mismo pane. Ahora corre con **GLM-5.3-Flash Free** (modelo de la escalera
 aprobada), sin cambiar de modelo a mitad de trabajo.
 
+### Estado de la O3 al 2026-10-21 (noche)
+
+| Pieza                                    | Estado                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Tarjeta 07 (motor de horas y extras)     | integrada en `integration/ola-o3`, verificada                                                |
+| Tarjeta 08 (panel de supervisor)         | integrada en `integration/ola-o3`, verificada                                                |
+| Conflictos entre 07 y 08                 | resueltos a mano en `src/app/AppShell.tsx` y `src/lib/api.ts` (se conservan ambas funciones) |
+| `vp check` / `vp test` en la integración | 0 errores / **156 tests**                                                                    |
+| `vp build` / Playwright                  | OK / **12/12**                                                                               |
+| Suites HTTP                              | marcas 43/43 · turnos 36/36 · horas 16/16 · QR 10/10 · supervisor 34/34                      |
+
+**Hallazgo de aislamiento (importante para futuras tarjetas):** las suites HTTP comparten
+la base local y dejan datos. La suite de horas esperaba 1020 minutos y obtuvo 995 cuando
+antes había corrido la de marcas: no era un bug del motor (el emparejamiento de turnos ya es
+determinista: gana el de más solapamiento; a empate, el que empieza antes), sino
+contaminación entre suites. Regla adoptada: **re-sembrar la base antes de cada suite** y
+cubrir con el candado solo la corrida de tests, no el dev server. Documentado en
+`AGENTS.md` y aplicado por el helper `.tmp/run-suite.sh`.
+
+**Candado de la máquina:** un dev server mío quedó con el descriptor del `flock` heredado y
+mantuvo el candado tomado. Se corrigió el helper (el servidor arranca fuera del candado) y
+se mataron solo procesos propios. El candado lo usa ahora el proyecto Mesas: se respeta el
+turno.
+
 ## Aprobación pendiente de aplicar
 
 - `qrcode-generator` (MIT, sin dependencias) aprobada por el usuario para **generar** el QR de

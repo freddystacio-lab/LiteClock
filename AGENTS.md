@@ -110,6 +110,25 @@ vp build     # build de producción
 Playwright solo para flujos críticos (login, marcar, permisos entre sedes):
 `vp env exec -- npx playwright test`.
 
+### Suites HTTP (`tests/api/*.http.mjs`)
+
+El runtime de Workers no carga dentro de Vitest, así que estas suites corren contra un
+servidor local con `node --test`. Reglas para que no se contaminen entre sí:
+
+1. **Re-siembra la base antes de cada suite**: `vp env exec -- npx void db seed --yes`.
+   Las suites comparten la base local y dejan datos. Sin re-sembrar, una suite contamina a
+   la siguiente (la de horas dependía de las marcas del seed y fallaba si antes había
+   corrido la de marcas: 995 en vez de 1020 minutos).
+2. **Un puerto propio por suite**, siempre con `--strictPort` y dentro de 5100–5119.
+3. **El candado de trabajo pesado cubre solo la corrida de tests**, no el dev server: si
+   el servidor hereda el descriptor del `flock`, el candado queda tomado para toda la
+   máquina mientras el servidor viva.
+4. Al terminar, mata el servidor por su PID (no con `pkill -f`: el patrón puede coincidir
+   con tu propio comando y matar el shell).
+
+Helper listo para usar: `.tmp/run-suite.sh <puerto> <fichero>` (vive en `.tmp/`, ignorado
+por Git; se recrea desde esta receta si falta).
+
 ## Seguridad y datos
 
 - Auth **integrada de Void** (better-auth). Nunca auth propia.
