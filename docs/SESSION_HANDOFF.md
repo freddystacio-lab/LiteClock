@@ -50,6 +50,26 @@ no edita sus archivos mientras corren.
   la pantalla del local (ZXing solo lee). Se instala al abrir la tarjeta 05, porque
   `package.json` es archivo del coordinador.
 
+## Continuidad si se agota el modelo
+
+Regla escrita en `AGENTS.md`: cuando el modelo en curso se quede sin uso (429, "usage limit",
+"rate limit" o aviso de cuota en la TUI), se cambia **en la misma sesión** para no perder el
+hilo. Escalera gratuita: `mimo-v2.6-flash-free` → `deepseek-v4.1-flash-free` →
+`glm-5.3-flash-free` → `longcat-2.5-preview-free` → `beam-free` → `flint-40b-free` (último
+recurso). Si el fallo es del modelo y no de la cuenta:
+`openrouter/minimax/minimax-m3.1-flash:free`.
+
+- Worker: el coordinador lo cambia desde su pane con `herdr agent send-text <pane> "/models"`,
+  Enter y luego el id del modelo. La sesión y su historial se conservan.
+- Coordinador: la persona lo cambia en la TUI del coordinador con `/models`. Si esta sesión
+  muere por cuota, se retoma con
+  `opencode -s ses_ea0363b06ffeCz8P241CB06dVf` en `/home/freddy/projects/LiteClock`: el estado
+  real está en Git y en este documento, no en la conversación.
+
+No hay contador de cuota expuesto por el CLI ni por el catálogo de modelos: la detección es
+por error del proveedor. El consumo sí se puede medir con `opencode stats --days 1 --models
+--cost` y en `~/.local/share/opencode/opencode.db` (tabla `session_v2`).
+
 ## Correcciones hechas durante la supervisión de la ola O1
 
 Tres huecos de contrato y un defecto de seguridad detecté revisando el avance, no al final:
