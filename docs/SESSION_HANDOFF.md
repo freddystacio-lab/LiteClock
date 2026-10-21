@@ -164,6 +164,46 @@ mantuvo el candado tomado. Se corrigió el helper (el servidor arranca fuera del
 se mataron solo procesos propios. El candado lo usa ahora el proyecto Mesas: se respeta el
 turno.
 
+## Ola O3 completada, integrada y publicada (2026-10-21)
+
+**`main` = `4e7a06e`** (squash del PR #3, CI en verde), más `486c844` (columna
+`passkeys.device_label` y limpieza de las tarjetas de la O4).
+
+| Tarjeta                    | Worker                   | Verificación del coordinador     |
+| -------------------------- | ------------------------ | -------------------------------- |
+| 07 motor de horas y extras | `lc-07` (MiniMax → MiMo) | 145 tests en su rama; 16/16 HTTP |
+| 08 panel de supervisor     | `lc-08` (GLM-5.3-Flash)  | 135 tests en su rama; 34/34 HTTP |
+
+**Decisión de dinero del usuario (2026-10-21):** la colación de 30 min se descuenta solo si
+la jornada coincide con el turno (±5 min); si hay entrada o salida anticipada, ese exceso ya
+se descontó y la colación no se vuelve a descontar. Extras: 50 % sobre 45 h semanales, corte
+lunes a domingo, sin cambios.
+
+**El worker de la 07 encontró dos errores en la tabla de casos que escribió el coordinador**
+(fila "salida anticipada": 470 min cuando son 530; regla de colación incompatible con dos
+filas). No forzó el número: aplicó las reglas y los valores se corrigieron en `dac0090`,
+verificados con un recálculo independiente. El núcleo de la 08 (aplicar una corrección una
+sola vez) se revisó a mano: `UPDATE ... WHERE status='pending'` con `returning()`.
+
+**Verificación de la integración (por el coordinador):**
+
+- `vp check` → 0 errores · `vp test` → **156 tests** · `vp build` → OK · Playwright **12/12**.
+- Suites HTTP, cada una sobre base recién sembrada: marcas **43**, QR **10**, turnos **36**,
+  horas **16**, supervisor **34** = **139** pruebas en verde.
+
+**Lecciones de máquina (documentadas en `AGENTS.md`):**
+
+1. Las suites HTTP comparten la base: **re-sembrar antes de cada una**. Sin eso, la de horas
+   daba 995 en vez de 1020 por contaminación de la de marcas (no era el motor).
+2. Un dev server que arranca dentro de un `flock` **hereda el descriptor** y deja el candado
+   tomado para toda la máquina. El candado debe cubrir solo la corrida de tests.
+3. Nunca `pkill -f <patrón>` si el patrón aparece en tu propio comando: mata el shell. Matar
+   por PID.
+
+## Ola O4 en curso
+
+Worktrees `09-reportes` y `11-passkeys` sobre `486c844`, puertos 5109 y 5111.
+
 ## Aprobación pendiente de aplicar
 
 - `qrcode-generator` (MIT, sin dependencias) aprobada por el usuario para **generar** el QR de
