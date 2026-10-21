@@ -24,7 +24,10 @@ export type ApiPath =
   | "/api/qr/issue"
   | "/api/passkeys"
   | "/api/passkeys/assertion"
-  | "/api/passkeys/assertion/options";
+  | "/api/passkeys/assertion/options"
+  | "/api/shifts"
+  | "/api/shifts/venue"
+  | `/api/shifts/${string}`;
 
 export type MarkKind = "entry" | "exit";
 export type MarkMethod = "passkey" | "qr_biometric" | "pin";
@@ -70,6 +73,9 @@ export type MarkSummary = {
   offline: boolean;
   clockSkewSeconds: number | null;
 };
+
+/** Marca de la lista de `GET /api/marks`: además dice de quién y de qué local es. */
+export type ListedMark = MarkSummary & { venueId: string; staffId: string };
 
 /** Marca que viaja en la cola offline y en `POST /api/marks/sync`. */
 export type SyncMark = {
@@ -170,7 +176,7 @@ function toApiError(error: unknown): ApiError {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string>;
 };
@@ -269,11 +275,11 @@ export async function syncMarks(marks: SyncMark[]): Promise<SyncResponse> {
 /** Lista las marcas visibles para la sesión. */
 export async function listMarks(
   params: { from?: number; to?: number } = {},
-): Promise<MarkSummary[]> {
+): Promise<ListedMark[]> {
   const query: Record<string, string> = {};
   if (params.from !== undefined) query.from = String(params.from);
   if (params.to !== undefined) query.to = String(params.to);
-  const body = await request<MarkSummary[]>("/api/marks", { query });
+  const body = await request<ListedMark[]>("/api/marks", { query });
   return Array.isArray(body) ? body : [];
 }
 
@@ -320,4 +326,79 @@ export async function requestAssertionChallenge(): Promise<AssertionChallenge> {
     }
     throw error;
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Turnos
+ * ------------------------------------------------------------------ */
+
+/** Turno de la API de turnos. Las horas son epoch en milisegundos. */
+export type ShiftSummary = {
+  id: string;
+  venueId: string;
+  staffId: string;
+  staffName: string;
+  startsAt: number;
+  endsAt: number;
+  label: string | null;
+  note: string | null;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** Sede activa con su zona horaria: las horas se muestran en esa zona. */
+export type ShiftVenue = { id: string; name: string; timezone: string };
+
+/** Persona con membresía activa en la sede. */
+export type ShiftStaff = { id: string; fullName: string; role: Role };
+
+/** Contexto de la sede: zona horaria y personal (si el permiso alcanza). */
+export type ShiftContext = { venue: ShiftVenue; staff: ShiftStaff[]; staffId: string };
+
+/** Datos para crear o editar un turno. */
+export type ShiftDraft = {
+  staffId: string;
+  startsAt: number;
+  endsAt: number;
+  label?: string;
+  note?: string;
+};
+
+/**
+ * Datos de la sede de la sesión: nombre, zona horaria y personal.
+ * La zona horaria viene del servidor porque las horas se muestran en la hora de la sede.
+ */
+export async function getShiftContext(): Promise<ShiftContext> {
+  const body = await request<ShiftContext>("/api/shifts/venue");
+  return { venue: body.venue, staff: body.staff ?? [], staffId: body.staffId };
+}
+
+/** Lista los turnos visibles para la sesión, filtrados por fecha y persona. */
+export async function listShifts(
+  params: { from?: number; to?: number; staffId?: string } = {},
+): Promise<ShiftSummary[]> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  if (params.staffId !== undefined) query.staffId = params.staffId;
+  const body = await request<ShiftSummary[]>("/api/shifts", { query });
+  return Array.isArray(body) ? body : [];
+}
+
+/** Crea un turno en la sede de la sesión. */
+export async function createShift(draft: ShiftDraft): Promise<ShiftSummary> {
+  return request<ShiftSummary>("/api/shifts", { method: "POST", body: draft });
+}
+
+/** Edita un turno de la sede de la sesión. */
+export async function updateShift(id: string, draft: Partial<ShiftDraft>): Promise<ShiftSummary> {
+  return request<ShiftSummary>(`/api/shifts/${id}`, { method: "PATCH", body: draft });
+}
+
+/** Borra un turno de la sede de la sesión. Las marcas no se tocan. */
+export async function deleteShift(id: string): Promise<void> {
+  await request<{ id: string; deleted: boolean }>(`/api/shifts/${id}`, {
+    method: "DELETE",
+    body: {},
+  });
 }
