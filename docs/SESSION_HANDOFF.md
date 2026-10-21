@@ -109,6 +109,37 @@ sea un escaneo. Sin esto, `qr_tokens` crecía 2 filas por minuto y por pantalla 
 defecto de integración. Desde entonces las suites se corren una a una, con `--strictPort` y
 bajo el candado.
 
+## Ola O3 en curso (tarjeta 07 integrada, 08 en curso)
+
+Rama de integración: `integration/ola-o3`. `main` intacto en `dac0090`.
+
+### Tarjeta 07 · Motor de horas y extras (toca dinero) — integrada
+
+El worker encontró un error en **la tabla de casos de la tarjeta, escrita por el coordinador**, y
+no inventó una regla para forzar el número: aplicó las reglas y corrigió los valores. El
+coordinador lo verificó con un script propio (`.tmp/verificar-tabla.mjs`).
+
+Correcciones hechas en el contrato (`dac0090`):
+
+1. La fila "salida anticipada" decía 470 min: de 09:00 a 17:50 son **530**. El valor correcto
+   es 520 (530 − 10 de salida anticipada).
+2. La regla 4 ("colación si la sesión supera 5 h") era incompatible con las filas 3 y 4, que
+   dicen "sin colación". Se adoptó la lectura que hace coherente la tabla.
+
+**Decisión del usuario (2026-10-21):** la colación de 30 min se descuenta **solo si la jornada
+coincide con el turno** (±5 min). Si hay entrada o salida anticipada fuera de tolerancia, ese
+exceso ya se descontó y la colación no vuelve a descontarse. Extras: **50 % sobre 45 h
+semanales**, corte de lunes a domingo, sin cambios.
+
+Verificación del coordinador sobre la tarjeta 07: `vp check` 0 errores · `vp test` **145** ·
+`vp build` OK · `node --test tests/api/hours.http.mjs` **16/16**.
+
+### Tarjeta 08 · Panel de supervisor — en curso
+
+La primera sesión de este worker se perdió (se reinició el TUI) y no llegó a empezar; se
+relanzó en el mismo pane. Ahora corre con **GLM-5.3-Flash Free** (modelo de la escalera
+aprobada), sin cambiar de modelo a mitad de trabajo.
+
 ## Aprobación pendiente de aplicar
 
 - `qrcode-generator` (MIT, sin dependencias) aprobada por el usuario para **generar** el QR de
