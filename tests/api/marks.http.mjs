@@ -80,14 +80,11 @@ async function login(email, password = PASSWORD) {
 
 /**
  * Pide un challenge de aserción al servidor. Devuelve el challenge y la cookie
- * firmada que lo acompaña: la marca con passkey solo se acepta si llegan los dos.
- *
- * La ruta real es `POST /api/passkeys/assertion` (archivo `routes/api/passkeys/
- * assertion.ts`); el comentario del endpoint menciona `/options`, pero el
- * enrutamiento por archivo no lo crea. Se usa la ruta que existe.
+ * firmada que lo acompaña. El challenge se guarda en la base por su hash y es de
+ * un solo uso: al marcar, el servidor lo consume.
  */
 async function requestAssertionChallenge(sessionCookie) {
-  const response = await fetch(BASE + "/api/passkeys/assertion", {
+  const response = await fetch(BASE + "/api/passkeys/assertion/options", {
     method: "POST",
     headers: { Origin: ORIGIN, "Content-Type": "application/json", Cookie: sessionCookie },
   });
@@ -112,6 +109,27 @@ function readPasskeyCounter() {
   const row = db.prepare("SELECT counter FROM passkeys WHERE id = 'test-passkey-1'").get();
   db.close();
   return row?.counter ?? null;
+}
+
+/**
+ * Inserta un challenge vencido para probar que el servidor lo rechaza. El hash
+ * es el mismo que usa la base (`hashChallenge`): SHA-256 en hexadecimal.
+ */
+async function insertExpiredChallenge(challenge, staffId) {
+  const db = openDatabase();
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO assertion_challenges
+       (id, staff_id, challenge_hash, issued_at, expires_at, used_at)
+     VALUES (?, ?, ?, ?, ?, NULL)`,
+  ).run(`expired-${uuid()}`, staffId, await hashChallenge(challenge), now - 600_000, now - 60_000);
+  db.close();
+}
+
+/** Mismo hash con el que la base guarda el challenge: SHA-256 en hexadecimal. */
+async function hashChallenge(challenge) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(challenge));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /* ------------------------------------------------------------------ *
@@ -557,8 +575,29 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       assert.equal(response.data.assurance, "high");
     });
 
-    it("rechaza la passkey sin la cookie del challenge con 401", async () => {
-      const issued = await requestAssertionChallenge(workerCookie);
+    it("rechaza la passkey con un challenge que el servidor nunca emitió con 401", async () => {
+      const assertion = await passkey.assertion({
+        challenge: uuid(),
+        origin: ORIGIN,
+        rpId: "localhost",
+        counter: 0,
+      });
+      const response = await api("/api/marks", {
+        method: "POST",
+        cookie: workerCookie,
+        body: {
+          kind: "entry",
+          method: "passkey",
+          deviceId: "device-passkey-01",
+          evidence: { credentialId: passkey.credentialId, ...assertion },
+        },
+      });
+      assert.equal(response.status, 401);
+      assert.equal(response.data.error.code, "UNAUTHENTICATED");
+    });
+
+    it("rechaza la passkey con un challenge de otro trabajador con 401", async () => {
+      const issued = await requestAssertionChallenge(norteCookie);
       const assertion = await passkey.assertion({
         challenge: issued.challenge,
         origin: ORIGIN,
@@ -577,6 +616,58 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       });
       assert.equal(response.status, 401);
       assert.equal(response.data.error.code, "UNAUTHENTICATED");
+    });
+
+    it("rechaza la passkey con un challenge vencido con 401", async () => {
+      const challenge = uuid();
+      await insertExpiredChallenge(challenge, WORKER.staffId);
+      const assertion = await passkey.assertion({
+        challenge,
+        origin: ORIGIN,
+        rpId: "localhost",
+        counter: 0,
+      });
+      const response = await api("/api/marks", {
+        method: "POST",
+        cookie: workerCookie,
+        body: {
+          kind: "entry",
+          method: "passkey",
+          deviceId: "device-passkey-01",
+          evidence: { credentialId: passkey.credentialId, ...assertion },
+        },
+      });
+      assert.equal(response.status, 401);
+      assert.equal(response.data.error.code, "UNAUTHENTICATED");
+    });
+
+    it("el challenge de la aserción se gasta una sola vez", async () => {
+      const issued = await requestAssertionChallenge(workerCookie);
+      const assertion = await passkey.assertion({
+        challenge: issued.challenge,
+        origin: ORIGIN,
+        rpId: "localhost",
+        counter: 0,
+      });
+      const body = {
+        kind: "entry",
+        method: "passkey",
+        deviceId: "device-passkey-04",
+        evidence: { credentialId: passkey.credentialId, ...assertion },
+      };
+      const first = await api("/api/marks", {
+        method: "POST",
+        cookie: withCookies(workerCookie, issued.cookie),
+        body,
+      });
+      assert.equal(first.status, 201);
+      const second = await api("/api/marks", {
+        method: "POST",
+        cookie: withCookies(workerCookie, issued.cookie),
+        body: { ...body, deviceId: "device-passkey-05" },
+      });
+      assert.equal(second.status, 401);
+      assert.equal(second.data.error.code, "UNAUTHENTICATED");
     });
 
     it("rechaza la passkey con un challenge distinto del emitido con 401", async () => {
@@ -694,7 +785,7 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       assert.equal(response.data.error.code, "CONFLICT");
     });
 
-    it("el challenge emitido se invalida después de marcar con passkey", async () => {
+    it("el challenge emitido se invalida en la base después de marcar con passkey", async () => {
       const issued = await requestAssertionChallenge(workerCookie);
       const assertion = await passkey.assertion({
         challenge: issued.challenge,
@@ -720,6 +811,13 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
         .find((cookie) => cookie.startsWith("liteclock.assertion="));
       assert.ok(cleared, "el servidor no invalidó la cookie del challenge");
       assert.match(cleared, /Max-Age=0/i);
+      // Y el challenge queda gastado en la base: no se puede reutilizar.
+      const db = openDatabase();
+      const row = db
+        .prepare("SELECT used_at FROM assertion_challenges WHERE challenge_hash = ?")
+        .get(await hashChallenge(issued.challenge));
+      db.close();
+      assert.ok(row?.used_at, "el challenge no quedó marcado como usado");
     });
 
     it("devuelve 200 y la misma marca cuando repite el clientEventId", async () => {
@@ -988,36 +1086,49 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       });
     });
 
-    it("rechaza una aserción de passkey sin el challenge emitido", async () => {
+    it("rechaza offline las marcas que no son de PIN", async () => {
       const assertion = await passkey.assertion({
         challenge: uuid(),
         origin: ORIGIN,
         rpId: "localhost",
         counter: 0,
       });
-      const clientEventId = uuid();
+      const conPasskey = uuid();
+      const conQr = uuid();
       const response = await api("/api/marks/sync", {
         method: "POST",
         cookie: workerCookie,
         body: {
           marks: [
             {
-              clientEventId,
+              clientEventId: conPasskey,
               kind: "entry",
               method: "passkey",
               deviceId: "device-offline",
               clientMarkedAt: Date.now() - 120_000,
               evidence: { credentialId: passkey.credentialId, ...assertion },
             },
+            {
+              clientEventId: conQr,
+              kind: "entry",
+              method: "qr_biometric",
+              deviceId: "device-offline",
+              clientMarkedAt: Date.now() - 120_000,
+              evidence: { qrToken: QR_VIGENTE, userVerified: true },
+            },
           ],
         },
       });
       assert.equal(response.status, 200);
       assert.equal(response.data.accepted.length, 0);
-      assert.deepEqual(response.data.rejected[0], {
-        clientEventId,
-        reason: "EVIDENCIA_INVALIDA",
-      });
+      assert.deepEqual(
+        response.data.rejected.map((item) => item.reason),
+        ["EVIDENCIA_INVALIDA", "EVIDENCIA_INVALIDA"],
+      );
+      assert.deepEqual(
+        response.data.rejected.map((item) => item.clientEventId).sort(),
+        [conPasskey, conQr].sort(),
+      );
     });
   });
 });

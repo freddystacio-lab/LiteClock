@@ -9,7 +9,6 @@ import type { SyncRejectReason } from "../../../shared/marks/contracts";
 import { markSyncSchema } from "../../../shared/validation/marks";
 import {
   applyEvidenceEffect,
-  expectedAssertionChallenge,
   findMarkByClientEventId,
   insertMark,
   loadEvidenceRows,
@@ -48,6 +47,13 @@ export const POST = defineHandler(
         continue;
       }
 
+      // Offline solo admite PIN: el challenge de la passkey caduca en 5 minutos
+      // y el token de QR en 60 segundos, así que sin conexión no se verifican.
+      if (item.method !== "pin") {
+        rejected.push({ clientEventId: item.clientEventId, reason: "EVIDENCIA_INVALIDA" });
+        continue;
+      }
+
       // Idempotencia: la marca ya sincronizada se acepta sin duplicar.
       const existing = await findMarkByClientEventId(c, item.clientEventId);
       if (isIdempotentReplay(existing)) {
@@ -71,17 +77,6 @@ export const POST = defineHandler(
       }
 
       const rows = await loadEvidenceRows(c, item.method, evidence, context.staffId);
-      // Una aserción WebAuthn sin el challenge emitido por el servidor no se
-      // puede validar: la marca se rechaza sin tocar el resto del lote.
-      let expectedChallenge = "";
-      if (item.method === "passkey") {
-        const issued = await expectedAssertionChallenge(c);
-        if (!issued) {
-          rejected.push({ clientEventId: item.clientEventId, reason: "EVIDENCIA_INVALIDA" });
-          continue;
-        }
-        expectedChallenge = issued;
-      }
       const outcome = await verifyEvidence({
         method: item.method,
         evidence,
@@ -90,7 +85,7 @@ export const POST = defineHandler(
         now,
         expectedOrigin: requestUrl.origin,
         expectedRpId: requestUrl.hostname,
-        expectedChallenge,
+        expectedChallenge: "",
         passkey: rows.passkey,
         qrToken: rows.qrToken,
         pinCredential: rows.pinCredential,

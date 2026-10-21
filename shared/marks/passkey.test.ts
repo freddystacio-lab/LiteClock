@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createPasskeyFixture } from "../../tests/support/passkey";
-import { canonicalChallenge, verifyPasskeyAssertion } from "./passkey";
+import { canonicalChallenge, challengeFromEvidence, verifyPasskeyAssertion } from "./passkey";
 
 const origin = "http://localhost:5103";
 const rpId = "localhost";
@@ -199,5 +199,20 @@ describe("aserción de passkey", () => {
   it("canonicaliza el challenge emitido en base64url", () => {
     expect(canonicalChallenge(challenge)).toBe(challenge);
     expect(canonicalChallenge("a".repeat(64))).toBe("a".repeat(64));
+  });
+
+  it("extrae el challenge de la evidencia y devuelve null si no lo tiene", async () => {
+    const fixture = await createPasskeyFixture();
+    const assertion = await fixture.assertion({ challenge, origin, rpId, counter: 1 });
+    expect(challengeFromEvidence({ credentialId: fixture.credentialId, ...assertion })).toBe(
+      challenge,
+    );
+    expect(
+      challengeFromEvidence({
+        credentialId: fixture.credentialId,
+        ...assertion,
+        clientDataJSON: "no-es-json",
+      }),
+    ).toBeNull();
   });
 });

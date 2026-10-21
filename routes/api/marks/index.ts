@@ -6,6 +6,7 @@ import { apiBoundary, fail, readBody } from "../../../shared/auth/http";
 import { clearAssertionCookie } from "../../../shared/auth/assertion-cookie";
 import { authDatabase } from "../../../shared/auth/database";
 import { requirePermission, requireVenue } from "../../../shared/rbac";
+import type { PasskeyEvidence } from "../../../shared/marks/contracts";
 import { clockSkewSeconds, exceedsSkewLimit, skewNote } from "../../../shared/marks/clock";
 import { parseEvidence, verifyEvidence } from "../../../shared/marks/evidence";
 import {
@@ -18,7 +19,8 @@ import {
 import { markCreateSchema, marksQuerySchema } from "../../../shared/validation/marks";
 import {
   applyEvidenceEffect,
-  expectedAssertionChallenge,
+  challengeErrorMessage,
+  consumeAssertionChallenge,
   findMarkByClientEventId,
   insertMark,
   loadEvidenceRows,
@@ -51,14 +53,19 @@ export const POST = defineHandler(
     }
 
     const requestUrl = new URL(c.req.url);
-    // La aserción WebAuthn solo vale con el challenge emitido por el servidor.
+    // El challenge de la aserción es de un solo uso: se consume antes de validar
+    // la firma. Si no existe, venció, ya se usó o es de otra persona, no hay marca.
     let expectedChallenge = "";
     if (body.method === "passkey") {
-      const issued = await expectedAssertionChallenge(c);
-      if (!issued) {
-        fail(401, "UNAUTHENTICATED", "Pide un challenge de aserción antes de marcar con passkey.");
+      const consumed = await consumeAssertionChallenge(
+        c,
+        context.staffId,
+        evidence as PasskeyEvidence,
+      );
+      if (!consumed.ok) {
+        fail(401, "UNAUTHENTICATED", challengeErrorMessage(consumed.outcome));
       }
-      expectedChallenge = issued;
+      expectedChallenge = consumed.challenge;
     }
     const rows = await loadEvidenceRows(c, body.method, evidence, context.staffId);
     const outcome = await verifyEvidence({

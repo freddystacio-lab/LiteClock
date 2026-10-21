@@ -5,8 +5,7 @@ import type { CloudContext } from "void";
 import { and, eq, isNull, lt } from "void/db";
 import { marks, passkeys, pinCredentials, qrTokens } from "../../../db/schema";
 import { authDatabase } from "../../../shared/auth/database";
-import { readAssertionCookie } from "../../../shared/auth/assertion-cookie";
-import { authenticated } from "../../../shared/auth/session";
+import { consumeChallenge, type ChallengeOutcome } from "../../../shared/auth/assertion-store";
 import type {
   Assurance,
   MarkKind,
@@ -17,7 +16,7 @@ import type {
   QrEvidence,
 } from "../../../shared/marks/contracts";
 import { hashQrToken } from "../../../shared/marks/qr";
-import { canonicalChallenge, type PasskeyRow } from "../../../shared/marks/passkey";
+import { challengeFromEvidence, type PasskeyRow } from "../../../shared/marks/passkey";
 import type { PinCredentialRow } from "../../../shared/marks/pin";
 import type { EvidenceEffect } from "../../../shared/marks/evidence";
 
@@ -28,15 +27,25 @@ export type EvidenceRows = {
 };
 
 /**
- * Challenge esperado para una aserción WebAuthn: el que emitió el servidor y
- * guardó en la cookie firmada `liteclock.assertion`. `null` si no hay cookie
- * (o está vencida): la aserción no se puede validar y la marca se rechaza.
+ * Consume el challenge de la aserción: es de un solo uso, expira en 5 minutos y
+ * solo lo puede gastar su propio titular. `null` si el challenge no sirve.
  */
-export async function expectedAssertionChallenge(c: CloudContext): Promise<string | null> {
-  const state = authenticated(c);
-  const assertion = await readAssertionCookie(c, state);
-  if (!assertion) return null;
-  return canonicalChallenge(assertion.challenge);
+export async function consumeAssertionChallenge(
+  c: CloudContext,
+  staffId: string,
+  evidence: PasskeyEvidence,
+): Promise<{ ok: true; challenge: string } | { ok: false; outcome: ChallengeOutcome }> {
+  const challenge = challengeFromEvidence(evidence);
+  if (!challenge) return { ok: false, outcome: "unknown" };
+  const outcome = await consumeChallenge(c, staffId, challenge);
+  return outcome === "ok" ? { ok: true, challenge } : { ok: false, outcome };
+}
+
+/** Mensaje del 401 según el motivo por el que el challenge no se pudo gastar. */
+export function challengeErrorMessage(outcome: ChallengeOutcome): string {
+  if (outcome === "used") return "El challenge de la aserción ya se usó.";
+  if (outcome === "expired") return "El challenge de la aserción expiró.";
+  return "El challenge de la aserción no es válido.";
 }
 
 /** Carga las filas que el método de la marca necesita para verificarse. */

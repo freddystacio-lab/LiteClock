@@ -56,14 +56,25 @@ export function canonicalChallenge(challenge: string): string {
   }
 }
 
+/** Challenge que trae la aserción, tal como va dentro de `clientDataJSON`. */
+export function challengeFromEvidence(evidence: PasskeyEvidence): string | null {
+  try {
+    const challenge = decodeClientDataJSON(evidence.clientDataJSON).challenge;
+    return challenge ? challenge : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Verifica la aserción de una passkey contra la credencial registrada.
  *
- * El contador solo avanza: si la credencial ya tenía contador y el
+ * `expectedChallenge` es el challenge que el servidor emitió (el de la base, ya
+ * consumido por `consumeChallenge`): la librería comprueba que la aserción lo
+ * traiga. El contador solo avanza: si la credencial ya tenía contador y el
  * autenticador devuelve uno menor o igual, la aserción se rechaza. Los
  * autenticadores de plataforma (iPhone, Android) devuelven siempre 0: en ese
- * caso la aserción se acepta y el contador se queda en 0. El replay de una
- * aserción queda cubierto por el challenge de un solo uso de la cookie firmada.
+ * caso la aserción se acepta y el contador se queda en 0.
  */
 export async function verifyPasskeyAssertion(input: {
   row: PasskeyRow | null | undefined;
@@ -90,12 +101,7 @@ export async function verifyPasskeyAssertion(input: {
   }
 
   // El challenge de la aserción debe ser el que emitió el servidor.
-  let clientChallenge: string;
-  try {
-    clientChallenge = decodeClientDataJSON(evidence.clientDataJSON).challenge;
-  } catch {
-    return reject(401, "UNAUTHENTICATED", "La evidencia de la passkey no es válida.");
-  }
+  const clientChallenge = challengeFromEvidence(evidence);
   if (!clientChallenge || clientChallenge !== expectedChallenge) {
     return reject(
       401,
