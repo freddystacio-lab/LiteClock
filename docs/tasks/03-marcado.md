@@ -151,9 +151,9 @@ Query: `from` (epoch ms, opcional), `to` (epoch ms, opcional), `staffId` (opcion
 
 ## Entrega (la completa el trabajador)
 
-- SHA final: `2f6ab62` (implementación inicial) + el commit de correcciones indicado en el mensaje
-  de entrega (challenge de un solo uso en base y offline solo con PIN). La rama queda con el
-  merge de `main` (`e5a8e49`) como base.
+- SHA final: `2f6ab62` (implementación inicial) y `8bbb350` (correcciones: challenge de un solo
+  uso en base y offline solo con PIN). El merge de `main` (`e5a8e49`) queda como base de la
+  rama.
 - Archivos tocados:
   - `shared/validation/marks.ts` (nuevo): esquemas valibot del cuerpo de `POST /api/marks`,
     del lote de `POST /api/marks/sync` y de la query de `GET /api/marks`.
