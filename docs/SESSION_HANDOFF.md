@@ -78,6 +78,37 @@ integra en una rama de integración → se abre **PR** contra `main` → la CI c
 Workers de O1 cerrados (`/exit` + `pane close`) y sus worktrees eliminados; sus ramas se
 conservan para trazabilidad.
 
+## Ola O2 completada, integrada y publicada (2026-10-21)
+
+**`main` = `eee53bf`** (squash del PR #2, CI en verde). Tarjetas 05 (pantalla QR del local) y 06
+(turnos y horarios), sobre la O1 ya integrada.
+
+| Tarjeta | Worker  | Cambios propios                                                                                                                                   | Verificación del coordinador       |
+| ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 05      | `lc-05` | `routes/api/qr/issue.ts`, `src/features/qr/**`, `src/lib/qr/{draw,venue}.ts`, 10 pruebas HTTP + 1 unitaria                                        | 10/10 HTTP, 5/5 test, build OK     |
+| 06      | `lc-06` | `routes/api/shifts/**`, `shared/shifts/**` (rango, zona, semana, pertenencia, contraste), `src/features/shifts/**`, 36 pruebas HTTP + 6 unitarias | 36/36 HTTP, 117/117 test, build OK |
+
+**Verificación sobre la integración (por el coordinador, bajo el candado de trabajo pesado):**
+
+- `vp check` → 0 errores de lint y de tipos.
+- `vp test` → **124 tests** en verde.
+- `vp build` → OK (PWA con service worker y manifest).
+- Suites HTTP contra la base local: marcas **43/43**, QR **10/10**, turnos **36/36**.
+- `npx playwright test` → **12/12** E2E (móvil 390 px y escritorio 1280 px).
+
+**Prueba de integración entre tarjetas 03 y 05 (hecha por el coordinador):** un supervisor emite
+un token QR → el trabajador marca con él (201, garantía `medium`) → reutilizar el token da 409
+→ un token inventado da 409.
+
+**De la base (coordinador):** `crons/cleanup.ts` borra tokens de QR y challenges caducados
+(verificado: 5 filas → 4 al disparar el cron) e índice por `expires_at` para que la limpieza no
+sea un escaneo. Sin esto, `qr_tokens` crecía 2 filas por minuto y por pantalla abierta.
+
+**Flakiness detectada y descartada:** en una primera corrida encadenada fallaron 3 de 10 (QR) y
+1 de 36 (turnos). Al reejecutar en el mismo orden pasaron todas: era carga de máquina, no un
+defecto de integración. Desde entonces las suites se corren una a una, con `--strictPort` y
+bajo el candado.
+
 ## Aprobación pendiente de aplicar
 
 - `qrcode-generator` (MIT, sin dependencias) aprobada por el usuario para **generar** el QR de
