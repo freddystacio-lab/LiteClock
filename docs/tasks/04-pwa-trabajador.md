@@ -130,8 +130,119 @@ rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()`
 
 ## Entrega (la completa el trabajador)
 
-- SHA final:
+- SHA final: `647abd9` — commit de implementación
+  (`feat(04): PWA del trabajador con login, marcado, QR, passkey y cola offline`).
+  La sección de entrega se cerró en el commit siguiente, sobre la misma rama
+  `feat/04-pwa-trabajador`.
+
 - Archivos tocados:
+
+  - Base de la app: `src/App.tsx` (monta el armazón), `src/index.css` (tokens y reset;
+    se borró `src/App.css`, que era de la plantilla de Vite).
+  - Armazón y ajustes: `src/app/AppShell.tsx`, `src/app/OfflineProvider.tsx`,
+    `src/app/screens/SettingsScreen.tsx`, `src/app/styles/app.css`,
+    `src/app/screens/styles/settings.css`.
+  - Sesión: `src/features/auth/AuthProvider.tsx`, `src/features/auth/LoginScreen.tsx`,
+    `src/features/auth/VenuePicker.tsx`, `src/features/auth/styles/auth.css`.
+  - Marcado: `src/features/marks/MarkScreen.tsx`, `src/features/marks/MethodPicker.tsx`,
+    `src/features/marks/PinPad.tsx`, `src/features/marks/QrScanner.tsx`,
+    `src/features/marks/LastMarkPanel.tsx`, `src/features/marks/types.ts`,
+    `src/features/marks/styles/marks.css`.
+  - Librerías: `src/lib/api.ts` (cliente HTTP), `src/lib/base64.ts`, `src/lib/device.ts`,
+    `src/lib/id.ts`, `src/lib/network.ts`, `src/lib/time.ts`.
+  - Cola offline: `src/lib/offline/types.ts`, `src/lib/offline/store.ts`,
+    `src/lib/offline/idb.ts` (IndexedDB `liteclock-offline`), `src/lib/offline/signature.ts`
+    (HMAC-SHA256 con `CryptoKey` no exportable), `src/lib/offline/queue.ts`,
+    `src/lib/offline/sync.ts` (lotes de 50, ventana de 72 h, reintento único).
+  - Passkey y QR: `src/lib/passkey/passkey.ts`, `src/lib/qr/token.ts`,
+    `src/lib/qr/scanner.ts`.
+  - Pruebas: `tests/offline-queue.test.ts`, `tests/offline-sync.test.ts`,
+    `tests/offline-signature.test.ts`, `tests/time.test.ts`, `tests/qr-token.test.ts`,
+    `tests/e2e/worker-flow.spec.ts`, `playwright.config.ts`.
+  - Documentación: esta sección de `docs/tasks/04-pwa-trabajador.md`.
+
+  **No** se versionaron `routes/api/marks/*` ni `routes/api/passkeys.ts` (son de las
+  tarjetas 03 y 11): quedaron como stubs locales en `routes/api/_stubs/` (carpeta que
+  Void ignora), sin seguimiento en Git.
+
 - Comandos ejecutados y resultado:
+
+  - `vp env exec -- npx void db push` → OK (solo `.wrangler/` del worktree).
+  - `vp env exec -- npx void db seed --yes` → OK (2 sedes, 4 personas de ejemplo).
+  - `vp dev --port 5104` → servidor de desarrollo en el 5104.
+  - `curl` contra el 5104: login (`trabajador@ejemplo.invalid`) 200 y cookie de sesión;
+    `GET /api/session` 200 con `authenticated`, `venues`, `activeVenue` y `permissions`;
+    `POST /api/passkeys/assertion` 200 con `{ challenge, expiresAt }` y cookie
+    HttpOnly `liteclock.assertion` (5 min).
+  - `vp check` → 91 archivos formateados; 0 errores de lint y 0 errores de tipos (63
+    archivos revisados).
+  - `vp test` → 6 archivos, 39 tests, todos en verde (cola, sincronización, firma del
+    dispositivo, formato de hora y token del QR).
+  - `vp build` → OK. PWA: `dist/client/sw.js`, `dist/client/manifest.webmanifest`, 10
+    entradas precacheadas. Bundle principal 297 kB (94 kB gzip); el lector de QR queda en
+    un trozo aparte de 477 kB (125 kB gzip) que se carga solo al abrir el escáner.
+  - `vp env exec -- npx playwright test` → 12 tests en verde (6 en móvil 390×844 y 6 en
+    escritorio 1280×800): login → marcar entrada → hora y garantía en pantalla; sin
+    conexión → banner, encolado y aviso; al volver la red → sincronizado; error claro de
+    passkey sin credencial; error claro de cámara ausente; sin desbordamiento horizontal.
+  - Verificación manual del PWA contra el build de producción (`vp preview`, script
+    temporal `.tmp/pwa-offline.mjs`): service worker activo, 8 entradas precacheadas,
+    manifiesto en español correcto y **la app reinicia sin conexión** mostrando el aviso
+    "Sin conexión. Se guardará y se enviará al volver".
+
 - Capturas (rutas en `.tmp/`):
+
+  - `.tmp/capturas/login-movil.png`, `.tmp/capturas/login-escritorio.png`
+  - `.tmp/capturas/marcado-movil.png`, `.tmp/capturas/marcado-escritorio.png`
+  - `.tmp/capturas/offline-movil.png`, `.tmp/capturas/offline-escritorio.png`
+  - `.tmp/capturas/ajustes-movil.png`, `.tmp/capturas/ajustes-escritorio.png`
+  - `.tmp/capturas/pwa-online-movil.png`, `.tmp/capturas/pwa-offline-movil.png`
+
 - Riesgos, dudas y decisiones pendientes:
+
+  1. **Ruta del challenge de aserción**: la tarjeta y la indicación del coordinador
+     dicen `POST /api/passkeys/assertion/options`, pero la base lo publica en
+     `routes/api/passkeys/assertion.ts` → `/api/passkeys/assertion` (verificado en vivo:
+     la ruta con `/options` responde 404). El cliente intenta la ruta documentada y cae a
+     la implementada si el servidor no la tiene. Conviene unificar: mover el archivo de
+     la ruta o corregir el texto de la tarjeta.
+  2. **El challenge se envía tal cual** (la cadena que emite el servidor, en hex). Lo
+     contrasté con la implementación de la tarjeta 03 (`shared/marks/passkey.ts`,
+     `canonicalChallenge`): el servidor compara `base64url(base64url-decodificar(challenge))`
+     con el challenge del `clientDataJSON`, que es lo que produce el navegador cuando se
+     le pasa esa misma cadena. Si la tarjeta 03 cambia esa comparación, hay que ajustar
+     el cliente en un punto (`src/lib/passkey/passkey.ts`).
+  3. **Offline + passkey**: el challenge vive en una cookie firmada de 5 minutos, así que
+     una marca de passkey encolada sin conexión no se puede sincronizar después de ese
+     plazo (el servidor la rechaza con `EVIDENCIA_INVALIDA`; la cola la reintenta una vez
+     y la descarta con aviso, como manda la tarjeta). El modo offline real funciona con
+     PIN y con QR + biometría, que no compara challenge. Es consecuencia del contrato de
+     challenge, no del cliente.
+  4. **Falta el registro de passkeys** (tarjeta 11): hasta entonces la aserción falla y la
+     UI lo dice con claridad ("este dispositivo todavía no tiene una passkey registrada").
+     `GET /api/passkeys` tampoco existe todavía: Ajustes muestra el aviso del servidor en
+     vez de una lista.
+  5. **El cliente HTTP usa `fetch` de `void/client` con un cast en un solo punto**
+     (`src/lib/api.ts`): el mapa de rutas de Void (`RouteMap`) se genera desde `routes/`
+     y, mientras la tarjeta 03 no esté integrada, las rutas de marcas no existen en el
+     mapa. Cuando se integre, se quita el cast y el cliente queda tipado de extremo a
+     extremo sin tocar nada más.
+  6. **La firma HMAC de la cola es local**: se calcula y se guarda con cada marca, pero no
+     se envía al servidor porque el contrato de `POST /api/marks/sync` de la tarjeta 03 es
+     un `strictObject` que no admite ese campo. Si el backend debe verificarla, hay que
+     extender ese contrato.
+  7. **Zona horaria**: el contrato de sesión no expone la zona de la sede, así que la hora
+     que se muestra en pantalla es la del dispositivo (el epoch del servidor sí es el
+     oficial).
+  8. **`playwright.config.ts`**: lo dejo como está (proyectos móvil 390×844 y escritorio
+     1280×800, `baseURL` 5104, `webServer` con `vp dev --port 5104` y
+     `reuseExistingServer`). La tarjeta 10 puede reutilizarlo tal cual o reemplazarlo.
+  9. **Stubs locales sin seguimiento** en `routes/api/_stubs/` (`marks/index.ts`,
+     `marks/sync.ts`, `passkeys.ts`): reproducen la forma de respuesta de la tarjeta 03 y
+     sirvieron para probar la UI antes de que existieran los endpoints. Los tests e2e ya
+     no los necesitan: interceptan `/api/marks` con `page.route`.
+  10. **`vp preview` responde 500** ("Missing Better Auth secret"): el secreto de Better
+      Auth solo existe en el entorno de desarrollo. La verificación del PWA se hizo con esa
+      limitación (el shell carga igual desde el service worker).
+  11. No se tocó `docs/SESSION_HANDOFF.md`: lo actualiza el coordinador al integrar, y hay
+      otra rama corriendo en paralelo.
