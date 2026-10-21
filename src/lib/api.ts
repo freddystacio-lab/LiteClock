@@ -11,6 +11,17 @@
  */
 import { fetch as voidFetch, FetchError } from "void/client";
 import type { ApiErrorBody, ErrorCode, PublicUser, Role } from "../../shared/auth/contracts";
+import type { HoursReport, VenueHoursReport } from "../../shared/hours/contracts";
+
+// El contrato de horas vive en `shared/hours`: el servidor y el navegador usan el
+// mismo tipo, así que no puede desincronizarse.
+export type {
+  HoursDay,
+  HoursReport,
+  VenueHoursReport,
+  VenueHoursStaffEntry,
+} from "../../shared/hours/contracts";
+export type { HoursAnomaly, HoursSession } from "../../shared/hours/calc";
 
 /** Rutas que consume el PWA del trabajador. */
 export type ApiPath =
@@ -27,7 +38,9 @@ export type ApiPath =
   | "/api/passkeys/assertion/options"
   | "/api/shifts"
   | "/api/shifts/venue"
-  | `/api/shifts/${string}`;
+  | `/api/shifts/${string}`
+  | "/api/hours"
+  | "/api/hours/venue";
 
 export type MarkKind = "entry" | "exit";
 export type MarkMethod = "passkey" | "qr_biometric" | "pin";
@@ -401,4 +414,34 @@ export async function deleteShift(id: string): Promise<void> {
     method: "DELETE",
     body: {},
   });
+}
+
+/* ------------------------------------------------------------------ *
+ * Horas y extras
+ * ------------------------------------------------------------------ */
+
+/**
+ * Resumen de horas de una persona.
+ *
+ * El servidor devuelve el período ya resuelto, la zona de la sede y el detalle por
+ * día: el cliente no decide ni el período ni las reglas.
+ */
+export async function getHours(
+  params: { from?: number; to?: number; staffId?: string } = {},
+): Promise<HoursReport> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  if (params.staffId !== undefined) query.staffId = params.staffId;
+  return request<HoursReport>("/api/hours", { query });
+}
+
+/** Resumen de horas de toda la sede, persona por persona. */
+export async function getVenueHours(
+  params: { from?: number; to?: number } = {},
+): Promise<VenueHoursReport> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  return request<VenueHoursReport>("/api/hours/venue", { query });
 }
