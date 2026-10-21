@@ -1,0 +1,146 @@
+/* Pantalla de marcado. */
+
+.mark-screen {
+  display: grid;
+  gap: 1rem;
+}
+
+.last-mark {
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.last-mark-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.last-mark-clock {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.last-mark-kind {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.assurance {
+  margin-top: 0.35rem;
+  font-weight: 800;
+}
+
+.assurance-alta {
+  color: var(--ok);
+}
+
+.assurance-media {
+  color: var(--warn);
+}
+
+.assurance-baja {
+  color: var(--danger);
+}
+
+.mark-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.button-mark {
+  min-height: 104px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  border-radius: 18px;
+}
+
+.button-entry {
+  background: var(--ok);
+  color: var(--ok-ink);
+}
+
+.button-exit {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mark-method {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.method-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (min-width: 26rem) {
+  .method-picker {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.method-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 64px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.method-option-selected {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.method-label {
+  font-weight: 800;
+}
+
+.method-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.qr-area {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.qr-fallback {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.scanner {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.scanner-video {
+  width: 100%;
+  max-height: 55svh;
+  border-radius: var(--radius);
+  background: #000;
+  object-fit: cover;
+}
+
+.scanner-hint {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}

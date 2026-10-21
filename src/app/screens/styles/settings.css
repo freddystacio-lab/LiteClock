@@ -1,0 +1,49 @@
+/* Pantalla de ajustes. */
+
+.settings-screen {
+  display: grid;
+  gap: 1rem;
+}
+
+.settings-section {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.settings-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.device-id {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.passkey-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.passkey-item {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.passkey-name {
+  font-weight: 700;
+}
+
+.passkey-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
