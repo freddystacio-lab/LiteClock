@@ -62,7 +62,9 @@ garantiza (`marks_method_assurance_check`).
    tarjeta (es la 08).
 6. Idempotencia: si `clientEventId` ya existe, la API devuelve la marca existente con 200 y
    **no** crea otra fila.
-7. Respuestas de error: usar `fail()` de `shared/auth/http.ts` con los códigos declarados en
+7. El challenge de la passkey es **de un solo uso**: el servidor lo consume al marcar (tabla
+   `assertion_challenges`). Si ya se usó, está vencido o no existe, la marca se rechaza.
+8. Respuestas de error: usar `fail()` de `shared/auth/http.ts` con los códigos declarados en
    `shared/auth/contracts.ts`. Nunca filtrar stack traces ni SQL.
 
 ### `POST /api/marks/sync`
@@ -77,6 +79,10 @@ Comportamiento:
 - Ventana de 72 h: si `now - clientMarkedAt > 72 h`, la marca se rechaza con
   `{ clientEventId, reason: "FUERA_DE_VENTANA" }` y no se inserta.
 - Idempotencia por `clientEventId`: si ya existe, responde `accepted` sin duplicar.
+- **Solo se aceptan marcas offline con `method: "pin"`**: un challenge de passkey caduca en
+  5 minutos y un token de QR en 60 segundos, así que sin conexión no se pueden verificar.
+  Las marcas con `passkey` o `qr_biometric` se rechazan con `EVIDENCIA_INVALIDA` y motivo
+  explícito; la PWA debe avisar de que offline exige PIN (garantía baja).
 - Respuesta 200: `{ accepted: Array<{ clientEventId; id; markedAt; clockSkewSeconds }>;
   rejected: Array<{ clientEventId; reason: "FUERA_DE_VENTANA" | "EVIDENCIA_INVALIDA" }> }`
 - Una marca inválida **no** invalida el resto del lote.

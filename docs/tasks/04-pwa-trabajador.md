@@ -59,6 +59,18 @@ devolvió el servidor. Nunca inventes una garantía.
 **Antes de asertar una passkey, pide un challenge al servidor**: `POST
 /api/passkeys/assertion/options` (ya existe en la base) devuelve `{ challenge, expiresAt }` y
 deja una cookie HttpOnly firmada `liteclock.assertion` que el navegador guarda solo. El
+servidor compara ese challenge con el de la aserción **y lo consume**: es de un solo uso y
+expira en 5 minutos, así que una aserción capturada no sirve para una segunda marca. Orden:
+pedir challenge → `navigator.credentials.get()` con `userVerification: "required"` → `POST
+/api/marks`.
+
+**Modo offline y passkey no son compatibles**: un challenge caduca en 5 minutos, así que la
+cola offline solo puede contener marcas con **PIN** (garantía baja). La UI debe decirlo claro
+en vez de prometer una garantía que el servidor no puede verificar.
+
+**Antes de asertar una passkey, pide un challenge al servidor**: `POST
+/api/passkeys/assertion/options` (ya existe en la base) devuelve `{ challenge, expiresAt }` y
+deja una cookie HttpOnly firmada `liteclock.assertion` que el navegador guarda solo. El
 servidor compara ese challenge con el de la aserción: sin challenge vigente, la marca se
 rechaza. Así que el orden es: pedir challenge → `navigator.credentials.get()` con
 `userVerification: "required"` → `POST /api/marks`.
