@@ -29,6 +29,26 @@ Plan maestro: [`PLAN.md`](PLAN.md).
 - `npm audit` → 6 vulnerabilidades _moderadas_, todas de la cadena `void → drizzle-kit →
   @esbuild-kit/esm-loader → esbuild<=0.24.2`, **solo tooling de desarrollo y sin fix
   disponible** upstream. Aceptado y documentado; no afecta al runtime.
+- **Auth verificado en vivo** (`vp dev --port 5180` + curl contra la base sembrada): login
+  válido → 200 con cookie `HttpOnly; SameSite=Lax` y respuesta saneada (`id`, `name`,
+  `email`); `GET /api/auth/get-session` con la cookie → usuario; contraseña incorrecta → 401;
+  POST sin cabecera `Origin` → 403 (CSRF). Servidor detenido al terminar.
+
+## Ola O1 en curso (2 agentes, el máximo permitido)
+
+| Trabajador | Tarjeta                                        | Worktree                                    | Rama                     | Puerto |
+| ---------- | ---------------------------------------------- | ------------------------------------------- | ------------------------ | ------ |
+| `m03`      | 03 · API de marcado + evidencia + sync offline | `~/projects/LiteClock-wt/03-marcado`        | `feat/03-marcado`        | 5103   |
+| `m04`      | 04 · PWA del trabajador                        | `~/projects/LiteClock-wt/04-pwa-trabajador` | `feat/04-pwa-trabajador` | 5104   |
+
+Ambos con el modelo gratuito por defecto (`opencode/minimax-m3.1-flash-free`). El coordinador
+no edita sus archivos mientras corren.
+
+## Aprobación pendiente de aplicar
+
+- `qrcode-generator` (MIT, sin dependencias) aprobada por el usuario para **generar** el QR de
+  la pantalla del local (ZXing solo lee). Se instala al abrir la tarjeta 05, porque
+  `package.json` es archivo del coordinador.
 
 ## Decisiones cerradas con el usuario
 
@@ -53,14 +73,12 @@ Plan maestro: [`PLAN.md`](PLAN.md).
 
 ## Siguiente paso
 
-Ola O1: abrir **dos worktrees** y lanzar dos trabajadores `free`:
+Ola O1 **en curso**: tarjeta 03 (API de marcado) y tarjeta 04 (PWA del trabajador), cada una en
+su worktree con su rama y `vp install` propio.
 
-1. Tarjeta 03 · API de marcado, evidencia y sincronización offline.
-2. Tarjeta 04 · PWA del trabajador.
-
-Cada uno en `~/projects/LiteClock-wt/03-marcado` y `~/projects/LiteClock-wt/04-pwa-trabajador`,
-con su rama y `vp install` propio. Al terminar: revisar diff, `vp check`/`vp test`/`vp build`
-una vez, cerrar el pane del trabajador y actualizar este documento.
+Al terminar cada uno: revisar diff contra el alcance, ejecutar `vp check`/`vp test`/`vp build`
+**una vez**, cerrar el pane del trabajador (`/exit` + `pane close`) y actualizar este documento.
+Después: integrar en `main` con autorización del usuario y abrir la ola O2 (tarjetas 05 y 06).
 
 ## Notas de entorno
 
