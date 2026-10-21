@@ -11,6 +11,17 @@
  */
 import { fetch as voidFetch, FetchError } from "void/client";
 import type { ApiErrorBody, ErrorCode, PublicUser, Role } from "../../shared/auth/contracts";
+import type { HoursReport, VenueHoursReport } from "../../shared/hours/contracts";
+
+// El contrato de horas vive en `shared/hours`: el servidor y el navegador usan el
+// mismo tipo, así que no puede desincronizarse.
+export type {
+  HoursDay,
+  HoursReport,
+  VenueHoursReport,
+  VenueHoursStaffEntry,
+} from "../../shared/hours/contracts";
+export type { HoursAnomaly, HoursSession } from "../../shared/hours/calc";
 
 /** Rutas que consume el PWA del trabajador. */
 export type ApiPath =
@@ -27,7 +38,12 @@ export type ApiPath =
   | "/api/passkeys/assertion/options"
   | "/api/shifts"
   | "/api/shifts/venue"
-  | `/api/shifts/${string}`;
+  | `/api/shifts/${string}`
+  | "/api/hours"
+  | "/api/hours/venue"
+  | "/api/supervisor/marks"
+  | "/api/supervisor/corrections"
+  | `/api/supervisor/corrections/${string}/review`;
 
 export type MarkKind = "entry" | "exit";
 export type MarkMethod = "passkey" | "qr_biometric" | "pin";
@@ -400,5 +416,158 @@ export async function deleteShift(id: string): Promise<void> {
   await request<{ id: string; deleted: boolean }>(`/api/shifts/${id}`, {
     method: "DELETE",
     body: {},
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Horas y extras
+ * ------------------------------------------------------------------ */
+
+/**
+ * Resumen de horas de una persona.
+ *
+ * El servidor devuelve el período ya resuelto, la zona de la sede y el detalle por
+ * día: el cliente no decide ni el período ni las reglas.
+ */
+export async function getHours(
+  params: { from?: number; to?: number; staffId?: string } = {},
+): Promise<HoursReport> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  if (params.staffId !== undefined) query.staffId = params.staffId;
+  return request<HoursReport>("/api/hours", { query });
+}
+
+/** Resumen de horas de toda la sede, persona por persona. */
+export async function getVenueHours(
+  params: { from?: number; to?: number } = {},
+): Promise<VenueHoursReport> {
+  const query: Record<string, string> = {};
+  if (params.from !== undefined) query.from = String(params.from);
+  if (params.to !== undefined) query.to = String(params.to);
+  return request<VenueHoursReport>("/api/hours/venue", { query });
+}
+
+/* ------------------------------------------------------------------ *
+ * Panel de supervisor (tarjeta 08)
+ * ------------------------------------------------------------------ */
+
+/** Distintivos de una marca del panel: lo que necesita atención a simple vista. */
+export type MarkFlags = {
+  offline: boolean;
+  behalf: boolean;
+  skew: boolean;
+  lowAssurance: boolean;
+};
+
+/** Marca del panel de supervisor: la persona y los distintivos incluidos. */
+export type SupervisorMark = {
+  id: string;
+  venueId: string;
+  staffId: string;
+  staffName: string;
+  kind: MarkKind;
+  method: MarkMethod;
+  assurance: Assurance;
+  markedAt: number;
+  clientMarkedAt: number | null;
+  clockSkewSeconds: number | null;
+  offline: boolean;
+  deviceId: string | null;
+  note: string | null;
+  createdByStaffId: string | null;
+  flags: MarkFlags;
+};
+
+/** Cambios que puede pedir o aplicar una corrección. */
+export type CorrectionValues = {
+  markedAt?: number;
+  kind?: "entry" | "exit";
+};
+
+export type CorrectionStatus = "pending" | "approved" | "rejected";
+
+/** Corrección del panel. En pantalla se usa para aprobar o rechazar. */
+export type SupervisorCorrection = {
+  id: string;
+  venueId: string;
+  markId: string;
+  requestedByStaffId: string;
+  requestedByName: string;
+  reason: string;
+  previousValues: CorrectionValues | null;
+  newValues: CorrectionValues | null;
+  status: CorrectionStatus;
+  reviewedByStaffId: string | null;
+  reviewedByName: string | null;
+  reviewedAt: number | null;
+  createdAt: number;
+};
+
+export type SupervisorMarksFilter = {
+  from?: number;
+  to?: number;
+  staffId?: string;
+  assurance?: Assurance;
+  flagged?: boolean;
+};
+
+/** Marcas de la sede para el panel (permiso `mark:read:venue`). */
+export async function listSupervisorMarks(
+  filter: SupervisorMarksFilter = {},
+): Promise<SupervisorMark[]> {
+  const query: Record<string, string> = {};
+  if (filter.from !== undefined) query.from = String(filter.from);
+  if (filter.to !== undefined) query.to = String(filter.to);
+  if (filter.staffId !== undefined) query.staffId = filter.staffId;
+  if (filter.assurance !== undefined) query.assurance = filter.assurance;
+  if (filter.flagged !== undefined) query.flagged = filter.flagged ? "1" : "0";
+  const body = await request<SupervisorMark[]>("/api/supervisor/marks", { query });
+  return Array.isArray(body) ? body : [];
+}
+
+/** Crea una marca en behalf: motivo obligatorio, garantía baja, hora del servidor. */
+export async function createBehalfMark(draft: {
+  staffId: string;
+  kind: MarkKind;
+  note: string;
+}): Promise<SupervisorMark> {
+  return request<SupervisorMark>("/api/supervisor/marks", {
+    method: "POST",
+    body: { staffId: draft.staffId, kind: draft.kind, note: draft.note },
+  });
+}
+
+/** Correcciones de la sede, filtradas por estado si se pide. */
+export async function listSupervisorCorrections(
+  status?: CorrectionStatus,
+): Promise<SupervisorCorrection[]> {
+  const query: Record<string, string> = {};
+  if (status !== undefined) query.status = status;
+  const body = await request<SupervisorCorrection[]>("/api/supervisor/corrections", { query });
+  return Array.isArray(body) ? body : [];
+}
+
+/** Pide una corrección sobre una marca: queda `pending` hasta que se revise. */
+export async function createSupervisorCorrection(draft: {
+  markId: string;
+  reason: string;
+  newValues: CorrectionValues;
+}): Promise<SupervisorCorrection> {
+  return request<SupervisorCorrection>("/api/supervisor/corrections", {
+    method: "POST",
+    body: draft,
+  });
+}
+
+/** Aprueba o rechaza una corrección pendiente. */
+export async function reviewSupervisorCorrection(
+  id: string,
+  decision: "approved" | "rejected",
+): Promise<SupervisorCorrection> {
+  return request<SupervisorCorrection>(`/api/supervisor/corrections/${id}/review`, {
+    method: "POST",
+    body: { decision },
   });
 }

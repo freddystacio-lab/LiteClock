@@ -1,0 +1,167 @@
+/* Horas: resumen del trabajador y resumen de la sede. */
+
+.hours-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.hours-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.hours-zone {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Navegación de semanas ------------------------------------------------- */
+
+.hours-period {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.hours-period-step {
+  padding: 0.5rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.hours-period-label {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* Totales ---------------------------------------------------------------- */
+
+.hours-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.6rem;
+}
+
+.hours-total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.hours-total-label {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hours-total-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours-total-extra {
+  border-color: var(--accent);
+}
+
+.hours-total-extra .hours-total-value {
+  color: var(--accent);
+}
+
+/* Bloques ---------------------------------------------------------------- */
+
+.hours-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.hours-block-title {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.hours-anomaly-list,
+.hours-day-list,
+.hours-staff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hours-anomaly {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: var(--radius);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.hours-anomaly-kind {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #fde68a;
+}
+
+.hours-anomaly-detail {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.hours-day,
+.hours-staff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.hours-day-head,
+.hours-staff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+}
+
+.hours-day-date,
+.hours-staff-name {
+  font-weight: 800;
+}
+
+.hours-day-total,
+.hours-staff-total {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours-day-session {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours-staff-detail {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}

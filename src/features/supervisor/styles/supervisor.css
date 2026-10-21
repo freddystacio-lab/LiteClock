@@ -1,0 +1,179 @@
+/* Panel de supervisor: filtros, marcas con distintivos, correcciones y behalf.
+   Tarjeta 08. Sin overflow horizontal: todo el ancho es fluido y las rejillas
+   se apilan en móvil. */
+
+.supervisor-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Filtros ------------------------------------------------------------------ */
+
+.panel-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panel-filters-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 480px) {
+  .panel-filters-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-flagged {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.panel-flagged input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+}
+
+/* Formularios de corrección y behalf -------------------------------------- */
+
+.panel-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 480px) {
+  .panel-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-note {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.panel-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Lista de marcas ---------------------------------------------------------- */
+
+.panel-marks,
+.panel-corrections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.panel-mark {
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.panel-mark-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+}
+
+.panel-mark-person {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.panel-mark-kind {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.panel-mark-time {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-mark-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.panel-mark-note {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.panel-mark-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.panel-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: #3b2606;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* Correcciones ------------------------------------------------------------- */
+
+.panel-correction {
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.panel-correction-reason {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.panel-correction-changes {
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.panel-correction-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
