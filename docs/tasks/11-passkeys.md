@@ -14,6 +14,17 @@ Permitir que un trabajador **registre** su passkey (llave física en su teléfon
 ver y revocar las suyas. La tarjeta 03 ya verifica aserciones en el momento de marcar; esta
 tarjeta cierra el ciclo: crear la credencial y administrarla.
 
+> **Ya está en la base (no lo repitas):** `POST /api/passkeys/assertion/options` emite el
+> challenge de aserción, lo guarda en la cookie firmada `liteclock.assertion` y **en la base**
+> solo su hash (`assertion_challenges`), para poder consumirlo de un solo uso
+> (`shared/auth/assertion-store.ts`). La tarjeta 03 lo consume al verificar la aserción.
+> Esta tarjeta cubre el **registro**, el **listado** y la **revocación**.
+
+> **Ya está en la base (no lo repitas):** `POST /api/passkeys/assertion/options` emite el
+> challenge de aserción y lo guarda en la cookie firmada `liteclock.assertion`
+> (`shared/auth/assertion-cookie.ts`). La tarjeta 03 lo consume al verificar la aserción.
+> Esta tarjeta cubre el **registro**, el **listado** y la **revocación**.
+
 ## Contrato (obligatorio)
 
 ### `POST /api/passkeys/register/options`
@@ -43,6 +54,10 @@ tarjeta cierra el ciclo: crear la credencial y administrarla.
 
 - Lista las passkeys del trabajador de la sesión: `{ id, credentialId, deviceLabel, createdAt,
   lastUsedAt }`. Nunca de otras personas.
+- La tabla `passkeys` no tiene columna `device_label`: **no cambies el esquema** (es del
+  coordinador). Guarda la etiqueta en la evidencia o déjala pendiente en el informe.
+- La tabla `passkeys` no tiene columna `device_label`: **no cambies el esquema** (es del
+  coordinador). Guarda la etiqueta en la evidencia o déjala pendiente en el informe.
 
 ### `DELETE /api/passkeys/:id`
 

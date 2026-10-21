@@ -36,6 +36,35 @@ Plan maestro: [`docs/PLAN.md`](docs/PLAN.md). Estado actual:
 6. Worktrees en `~/projects/LiteClock-wt/<NN-nombre>`, cada uno con su propio `vp install`.
    Temporales, logs y capturas en `<worktree>/.tmp/` (ignorado por Git), nunca en `/tmp`.
 
+## Regla: cambio de modelo cuando se agota el uso
+
+Los modelos gratuitos de OpenCode tienen cupo. **Solo** cuando el modelo en curso se esté
+quedando sin uso (error 429, "usage limit" o "rate limit" del proveedor, o el aviso de cuota en
+la TUI):
+
+1. No abandones la tarea ni borres el contexto.
+2. Cambia de modelo **en la misma sesión** para que la conversación y el estado del trabajo
+   sigan intactos. En la TUI interactiva: comando `/models`, escribir el id del modelo y Enter.
+3. Escalera de modelos gratuitos, del más parecido al menos parecido:
+   1. `opencode/mimo-v2.6-flash-free`
+   2. `opencode/deepseek-v4.1-flash-free`
+   3. `opencode/glm-5.3-flash-free`
+   4. `opencode/longcat-2.5-preview-free`
+   5. `opencode/beam-free`
+   6. `opencode/flint-40b-free` (último recurso: menos capaz)
+   - Si el fallo es del modelo y no de la cuenta: `openrouter/minimax/minimax-m3.1-flash:free`.
+   - `opencode/nemotron-3.5-super-vl-free` es multimodal: solo para trabajo con imágenes.
+4. No cambies de modelo si el actual todavía responde: un cambio a mitad de tarea cambia el
+   estilo de las respuestas y puede desalinear el trabajo ya hecho.
+5. Deja constancia en la sección Entrega de la tarjeta: modelo usado, momento del cambio y si
+   algo quedó a medias.
+
+El coordinador cambia el modelo de un worker desde su pane (`herdr agent send-text <pane>
+"/models"`, Enter y luego el id del modelo). El modelo del propio coordinador lo cambia la
+persona en la TUI del coordinador; si la sesión muere por cuota, se retoma con
+`opencode -s <sessionId>` en el directorio del proyecto: el estado real está en Git y en
+`docs/SESSION_HANDOFF.md`.
+
 ## Comandos de verificación (obligatorios antes de entregar)
 
 ```bash

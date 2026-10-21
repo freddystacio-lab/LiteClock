@@ -50,6 +50,46 @@ no edita sus archivos mientras corren.
   la pantalla del local (ZXing solo lee). Se instala al abrir la tarjeta 05, porque
   `package.json` es archivo del coordinador.
 
+## Continuidad si se agota el modelo
+
+Regla escrita en `AGENTS.md`: cuando el modelo en curso se quede sin uso (429, "usage limit",
+"rate limit" o aviso de cuota en la TUI), se cambia **en la misma sesión** para no perder el
+hilo. Escalera gratuita: `mimo-v2.6-flash-free` → `deepseek-v4.1-flash-free` →
+`glm-5.3-flash-free` → `longcat-2.5-preview-free` → `beam-free` → `flint-40b-free` (último
+recurso). Si el fallo es del modelo y no de la cuenta:
+`openrouter/minimax/minimax-m3.1-flash:free`.
+
+- Worker: el coordinador lo cambia desde su pane con `herdr agent send-text <pane> "/models"`,
+  Enter y luego el id del modelo. La sesión y su historial se conservan.
+- Coordinador: la persona lo cambia en la TUI del coordinador con `/models`. Si esta sesión
+  muere por cuota, se retoma con
+  `opencode -s ses_ea0363b06ffeCz8P241CB06dVf` en `/home/freddy/projects/LiteClock`: el estado
+  real está en Git y en este documento, no en la conversación.
+
+No hay contador de cuota expuesto por el CLI ni por el catálogo de modelos: la detección es
+por error del proveedor. El consumo sí se puede medir con `opencode stats --days 1 --models
+--cost` y en `~/.local/share/opencode/opencode.db` (tabla `session_v2`).
+
+## Correcciones hechas durante la supervisión de la ola O1
+
+Tres huecos de contrato y un defecto de seguridad detecté revisando el avance, no al final:
+
+1. **Faltaba la API de sesión** (`GET /api/session`, `POST /api/session/venue`), que la PWA
+   necesita para elegir sede. Añadida a la base (commit `1397581`) y verificada en vivo:
+   elegir una sede ajena responde 404, la permitida 200, y la lista de permisos sale del rol.
+2. **Faltaba el registro de passkeys**: nueva tarjeta 11 (registro, listado y revocación).
+3. **Fallo real en la verificación de passkey** del worker `m03`: tomaba el `expectedChallenge`
+   del propio `clientDataJSON` del cliente (comprobación vacía) y rechazaba cualquier
+   autenticador con contador 0, que es justo lo que hacen iPhone y Android (el passkey nunca
+   podría marcar). Corregido en la base con un challenge emitido por el servidor y firmado en
+   cookie HttpOnly (`shared/auth/assertion-cookie.ts` + `POST /api/passkeys/assertion/options`,
+   commit `8503e8f`), y devuelto a `m03` como lista concreta de correcciones con el contador
+   corregido a la regla estándar (rechazar solo si alguno de los dos contadores es distinto de 0
+   y no avanza).
+4. `m04` había creado endpoints que son de otras tarjetas (`routes/api/marks/*`,
+   `routes/api/passkeys.ts`): los movió a `routes/api/_stubs/` (Void ignora las carpetas con
+   `_`), así no colisionan al integrar.
+
 ## Decisiones cerradas con el usuario
 
 - Solo OpenCode gratuito; **Codex no se usa en este proyecto**.
