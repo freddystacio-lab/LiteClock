@@ -2,17 +2,19 @@
  * Armazón de la PWA del trabajador.
  *
  * Decide qué pantalla se muestra según el estado de la sesión, muestra el aviso de
- * conexión y la navegación entre Marcar y Ajustes.
+ * conexión y la navegación entre Marcar, Turnos, Planificar y Ajustes.
  */
 import { useEffect, useState } from "react";
 import { LoginScreen } from "../features/auth/LoginScreen";
 import { VenuePicker } from "../features/auth/VenuePicker";
 import { useAuth } from "../features/auth/AuthProvider";
 import { MarkScreen } from "../features/marks/MarkScreen";
+import { MyShiftsScreen } from "../features/shifts/MyShiftsScreen";
+import { PlanningScreen } from "../features/shifts/PlanningScreen";
 import { useOffline } from "./OfflineProvider";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
-type View = "mark" | "settings";
+type View = "mark" | "shifts" | "planning" | "settings";
 
 function OfflineBanner() {
   return (
@@ -27,10 +29,19 @@ export function AppShell() {
   const { online, notices, pending, sync, dismissNotice } = useOffline();
   const [view, setView] = useState<View>("mark");
 
+  // Planificar solo existe para quien puede administrar los turnos de la sede.
+  const canPlan = session?.permissions.includes("shift:manage") ?? false;
+
   // Al volver la conexión se manda la cola pendiente.
   useEffect(() => {
     if (online && status === "authenticated") void sync();
   }, [online, status, sync]);
+
+  // Si la sesión pierde el permiso (por ejemplo, al cambiar de sede), la vista de
+  // planificación deja de estar disponible.
+  useEffect(() => {
+    if (!canPlan && view === "planning") setView("shifts");
+  }, [canPlan, view]);
 
   if (status === "loading") {
     return (
@@ -88,7 +99,12 @@ export function AppShell() {
         </p>
       ))}
 
-      <main className="app-main">{view === "mark" ? <MarkScreen /> : <SettingsScreen />}</main>
+      <main className="app-main">
+        {view === "mark" ? <MarkScreen /> : null}
+        {view === "shifts" ? <MyShiftsScreen /> : null}
+        {view === "planning" ? <PlanningScreen /> : null}
+        {view === "settings" ? <SettingsScreen /> : null}
+      </main>
 
       <nav className="app-nav" aria-label="Secciones">
         <button
@@ -99,6 +115,24 @@ export function AppShell() {
         >
           Marcar
         </button>
+        <button
+          className={`nav-button${view === "shifts" ? " nav-button-active" : ""}`}
+          type="button"
+          aria-current={view === "shifts" ? "page" : undefined}
+          onClick={() => setView("shifts")}
+        >
+          Turnos
+        </button>
+        {canPlan ? (
+          <button
+            className={`nav-button${view === "planning" ? " nav-button-active" : ""}`}
+            type="button"
+            aria-current={view === "planning" ? "page" : undefined}
+            onClick={() => setView("planning")}
+          >
+            Planificar
+          </button>
+        ) : null}
         <button
           className={`nav-button${view === "settings" ? " nav-button-active" : ""}`}
           type="button"

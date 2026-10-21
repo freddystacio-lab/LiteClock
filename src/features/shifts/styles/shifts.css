@@ -1,0 +1,219 @@
+/* Turnos: cuadro del trabajador y planificación del supervisor. */
+
+.shifts-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.shifts-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.shifts-zone {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Cuadro del trabajador --------------------------------------------------- */
+
+.shift-week {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.shift-week-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.shift-week-title {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.shift-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.shift-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.shift-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+}
+
+.shift-day {
+  font-weight: 800;
+}
+
+.shift-range {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-label {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.shift-note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.shift-contrast {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.92rem;
+}
+
+.shift-contrast-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.shift-contrast-tag {
+  flex: 0 0 auto;
+  min-width: 4.4rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shift-contrast-late {
+  color: #fde68a;
+}
+
+.shift-contrast-missing {
+  color: var(--text-muted);
+}
+
+/* Planificación del supervisor -------------------------------------------- */
+
+.shift-day-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.shift-day-step {
+  min-width: 48px;
+  padding: 0.7rem 0.6rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.shift-day-today {
+  min-width: 4.5rem;
+}
+
+.shift-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.shift-form-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.6rem;
+}
+
+.shift-people-field {
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.shift-people {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.shift-person {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.shift-person input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.shift-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shift-person-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.shift-person-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.shift-actions,
+.shift-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.shift-actions .button {
+  flex: 1 1 8rem;
+}
+
+.shift-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--border);
+}
