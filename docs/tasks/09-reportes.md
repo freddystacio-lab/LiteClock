@@ -1,12 +1,12 @@
 # 09 · Reportes y exportación CSV
 
-- Estado: pendiente
+- Estado: en curso
 - Fase: paralela (O4)
 - Ejecutor: free (OpenCode gratuito)
 - Depende de: 07, 08
 - Rama: feat/09-reportes
-- SHA base: (lo completa el coordinador al asignarla)
-- Asignada a: (agente y pane de Herdr)
+- SHA base: 486c844
+- Asignada a: lc-09 (worker, modelo gratuito), pane `lc-09-reportes`
 
 ## Objetivo
 

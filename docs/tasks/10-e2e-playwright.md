@@ -1,7 +1,7 @@
 # 10 · E2E de flujos críticos con Playwright
 
 - Estado: pendiente
-- Fase: paralela (O4)
+- Fase: cierre (O5, arranca cuando se libere un slot de worker)
 - Ejecutor: free (OpenCode gratuito)
 - Depende de: 03, 04, 08
 - Rama: feat/10-e2e-playwright
@@ -46,6 +46,25 @@ y con qué capturas.
 - La suite debe usar **la base de datos de pruebas**, no la base de desarrollo con datos
   reales. Si el proyecto no tiene aún esa base, usa el seed de ejemplo
   (`vp env exec -- npx void db seed --yes`) y anótalo en el informe.
+
+## Reglas de la máquina (obligatorias)
+
+- Puerto propio: **5110**, siempre con `--strictPort`; el `webServer` de Playwright levanta la
+  app en ese puerto, nunca en otro.
+- **Playwright es trabajo pesado de toda la máquina**: se corre con candado
+  (`mkdir -p ~/.cache/herdr && flock -w 900 ~/.cache/herdr/pesado.lock vp env exec -- npx playwright test`).
+  Si el candado lo tiene otro proyecto, **espera tu turno**: no lo fuerces.
+- Antes de levantar el servidor o correr la suite, comprueba `free -m`: si hay menos de
+  1500 MB disponibles, espera.
+- **Re-siembra la base antes de correr la suite** (`vp env exec -- npx void db seed --yes`): los
+  tests y las suites HTTP comparten la base local.
+- Mate el servidor por **PID** al terminar; nunca `pkill -f` (el patrón puede coincidir con tu
+  propio comando y matar tu shell).
+- Los navegadores de Chromium **ya están instalados** en esta máquina: no hace falta
+  `playwright install`.
+- `package-lock.json` puede aparecer modificado con una línea de `hasInstallScript`: es un
+  artefacto de npm, no lo commitees (usa `git add` con rutas concretas).
+- No toques panes ni procesos de otros proyectos.
 
 ## Fuera de alcance (no tocar)
 

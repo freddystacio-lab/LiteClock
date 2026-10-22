@@ -1,12 +1,12 @@
 # 11 · Registro y revocación de passkeys (servidor)
 
-- Estado: pendiente
+- Estado: en curso
 - Fase: paralela (O4)
 - Ejecutor: free (OpenCode gratuito)
 - Depende de: 03
 - Rama: feat/11-passkeys
-- SHA base: (lo completa el coordinador al asignarla)
-- Asignada a: (agente y pane de Herdr)
+- SHA base: 486c844
+- Asignada a: lc-11 (worker, modelo gratuito), pane `lc-11-passkeys`
 
 ## Objetivo
 
