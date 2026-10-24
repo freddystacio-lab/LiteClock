@@ -1,12 +1,12 @@
 # Handoff de LiteClock
 
-Actualizado: 2026-10-24 · Rama activa: `integration/ola-o4` · Sin publicación.
+Actualizado: 2026-10-24 · Rama activa: `main` @ `49546f4` · Sin publicación remota.
 
 ## Estado actual
 
-- La rama local de integración contiene las tarjetas 09, 11 y 10. La tarjeta 10 se integró
-  desde `feat/10-e2e-playwright` en `5d75f66`; entrega del worker: `d0c661a`.
-- `main` y `origin/main` no se modificaron. No hubo push, PR, merge a `main` ni deploy.
+- La ola O4 (tarjetas 09, 11 y 10) está integrada localmente en `main` por squash `49546f4`;
+  `integration/ola-o4` se conserva en `99bb2f0`. Entrega de la tarjeta 10: `d0c661a`.
+- `main` local avanzó desde `22a3280`; `origin/main` sigue en `22a3280`. No hubo push, PR ni deploy.
 - `docs/STATUS.md` se retiró; este archivo queda como handoff actual y portable.
 
 ## Tarjeta 10 · E2E real
@@ -23,14 +23,16 @@ Actualizado: 2026-10-24 · Rama activa: `integration/ola-o4` · Sin publicación
   sin warnings, lint ni errores de tipos); `vp test` 25/25 archivos y 196/196; Playwright 8/8
   (móvil/escritorio, tarjetas 09 y 10); `vp build` correcto con 10 entradas PWA. Playwright y
   build se ejecutaron bajo `~/.cache/herdr/pesado.lock`; el puerto 5110 y el candado quedaron
-  libres. `git diff --check 30224b0..HEAD` no reportó errores antes de integrar.
+  libres. Tras el squash en `main`, se repitieron check, test, build y Playwright con los mismos
+  resultados; `git diff --check 22a3280..49546f4` no reporta errores.
 
 ## Ola O4 integrada localmente
 
 - Tarjeta 09: reportes, integrada y verificada localmente (HTTP 30/30).
 - Tarjeta 11: registro/revocación de passkeys, integrada y verificada localmente (HTTP 23/23).
 - Tarjeta 10: E2E de flujos críticos, integrada y verificada arriba.
-- Base de integración: `main` local `22a3280`; rama de trabajo `integration/ola-o4`.
+- Base previa: `main` `22a3280`; integración local: `main` `49546f4` y rama conservada
+  `integration/ola-o4` `99bb2f0`.
 
 ## Políticas y riesgos
 
@@ -42,13 +44,12 @@ Actualizado: 2026-10-24 · Rama activa: `integration/ola-o4` · Sin publicación
   propone sustituirla por la cascada vigente de ocho escalones (incluye Requesty y Z.ai) y Luna
   automática al final con cuota sobre 30 %. El plan maestro no se cambió.
 - Sigue pendiente una prueba manual del registro real de passkeys en un dispositivo.
-- `package-lock.json` tiene cambios locales de `vp install` (`hasInstallScript`); no incluirlos
-  en commits. No se modificó ni se publicó.
+- Worktree `10-e2e-playwright` retirado tras descartar su única marca automática `hasInstallScript`
+  del lockfile; la rama `feat/10-e2e-playwright` se conserva. Workers cerrados.
 
 ## Continuidad
 
-- Seguir trabajando solo en `integration/ola-o4`; no tocar `main` ni publicar sin autorización
-  explícita.
+- Seguir desde `main` local. No publicar (`push`, PR o deploy) sin autorización explícita.
 - Si se reanuda desarrollo, revisar `docs/PLAN.md`, `docs/tasks/` y este handoff. Ejecutar
   `vp check`, `vp test`, `vp build` y las suites HTTP relevantes; para Playwright usar datos de
   ejemplo, re-sembrar antes y respetar el candado de trabajo pesado.
