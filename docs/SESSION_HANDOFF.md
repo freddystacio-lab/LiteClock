@@ -1,6 +1,6 @@
 # Handoff de LiteClock
 
-Actualizado: 2026-10-24 · Rama activa: `main` @ `49546f4` · Sin publicación remota.
+Actualizado: 2026-10-24 · Rama activa: `main` @ `15f554a` · Sin publicación remota.
 
 ## Estado actual
 
@@ -31,7 +31,8 @@ Actualizado: 2026-10-24 · Rama activa: `main` @ `49546f4` · Sin publicación r
 - Tarjeta 09: reportes, integrada y verificada localmente (HTTP 30/30).
 - Tarjeta 11: registro/revocación de passkeys, integrada y verificada localmente (HTTP 23/23).
 - Tarjeta 10: E2E de flujos críticos, integrada y verificada arriba.
-- Base previa: `main` `22a3280`; integración local: `main` `49546f4` y rama conservada
+- Base previa: `main` `22a3280`; O4 en `49546f4`; alineación de modelos en `15f554a`. Rama de
+  integración conservada
   `integration/ola-o4` `99bb2f0`.
 
 ## Políticas y riesgos
@@ -40,9 +41,9 @@ Actualizado: 2026-10-24 · Rama activa: `main` @ `49546f4` · Sin publicación r
   `herdr-delegation`; escoger modelos por rol según sección 14 cuando el archivo del benchmark
   exista. En esta sesión `~/projects/bench-modelos/resultados/ultimo.md` no existía, por lo que
   se usó la cascada por proveedor; conviene actualizar el benchmark.
-- `docs/PLAN.md` aún contiene la regla antigua «Solo OpenCode gratuito. Codex no se usa». Se
-  propone sustituirla por la cascada vigente de ocho escalones (incluye Requesty y Z.ai) y Luna
-  automática al final con cuota sobre 30 %. El plan maestro no se cambió.
+- `docs/PLAN.md` y `AGENTS.md` están alineados con el benchmark por rol y la cascada vigente de
+  ocho escalones, incluido Codex Luna al final si la cuota supera 30 %. El benchmark no estaba
+  disponible; conviene actualizarlo.
 - Sigue pendiente una prueba manual del registro real de passkeys en un dispositivo.
 - Worktree `10-e2e-playwright` retirado tras descartar su única marca automática `hasInstallScript`
   del lockfile; la rama `feat/10-e2e-playwright` se conserva. Workers cerrados.
