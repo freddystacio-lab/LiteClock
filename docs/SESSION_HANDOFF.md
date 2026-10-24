@@ -1,6 +1,6 @@
 # Handoff de LiteClock
 
-Actualizado: 2026-10-24 · Rama activa: `main` @ `7e7006f` · Sin publicación remota.
+Actualizado: 2026-10-24 · Rama activa: `main` @ `462004e` · Sin publicación remota.
 
 ## Estado actual
 
@@ -31,9 +31,8 @@ Actualizado: 2026-10-24 · Rama activa: `main` @ `7e7006f` · Sin publicación r
 - Tarjeta 09: reportes, integrada y verificada localmente (HTTP 30/30).
 - Tarjeta 11: registro/revocación de passkeys, integrada y verificada localmente (HTTP 23/23).
 - Tarjeta 10: E2E de flujos críticos, integrada y verificada arriba.
-- Base previa: `main` `22a3280`; O4 en `49546f4`; alineación de modelos en `15f554a`. Rama de
-  integración conservada
-  `integration/ola-o4` `99bb2f0`.
+- Base previa: `main` `22a3280`; O4 en `49546f4`; política en `15f554a`/`7e7006f`; benchmark y
+  handoff actualizados en `462004e`. Rama de integración conservada `integration/ola-o4` `99bb2f0`.
 
 ## Políticas y riesgos
 
@@ -51,6 +50,7 @@ Actualizado: 2026-10-24 · Rama activa: `main` @ `7e7006f` · Sin publicación r
 ## Continuidad
 
 - Seguir desde `main` local. No publicar (`push`, PR o deploy) sin autorización explícita.
-- Si se reanuda desarrollo, revisar `docs/PLAN.md`, `docs/tasks/` y este handoff. Ejecutar
-  `vp check`, `vp test`, `vp build` y las suites HTTP relevantes; para Playwright usar datos de
-  ejemplo, re-sembrar antes y respetar el candado de trabajo pesado.
+- Las tarjetas 00–11 del MVP están completas. La verificación real de registro de passkeys
+  requiere un dispositivo; deploy requiere que el usuario inicie sesión en Cloudflare.
+- Si empieza otra etapa, revisar `docs/PLAN.md`, `docs/tasks/` y este handoff. Antes de cambios,
+  aplicar la cascada de modelos vigente y comprobar disponibilidad/cuota.
