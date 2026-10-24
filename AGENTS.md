@@ -49,8 +49,8 @@ la TUI):
    paleta de comandos), se escribe el nombre del modelo para filtrar y `Enter` lo elige.
    - Para filtrar el selector desde herdr usa `herdr pane send-text <pane> "<texto>"`:
      `agent send-text` escribe en el compositor, no en el buscador del selector.
-   - El buscador filtra por **nombre visible**, no por id: "minimax" sí encuentra
-     "MiniMax M3.1 Flash Free"; escribir el id completo da "No results found".
+   - El buscador filtra por **nombre visible**, no por id: por ejemplo, "Kilo Auto Free";
+     escribir el id completo puede dar "No results found".
    - Verifica el cambio en el pie del pane (`Build · <modelo>`) y que el `session id` sigue
      siendo el mismo. El campo `model` guardado en la base puede quedar desactualizado: el pie
      del pane es la fuente fiable.
@@ -60,21 +60,24 @@ la TUI):
    Si falta o está vencido, seguir la cascada siguiente e informar que conviene actualizarlo.
 4. Respaldo por proveedor (sección 13 de `herdr-delegation`; pasar al siguiente escalón
    disponible cuando el actual se agote):
-   1. OpenCode Zen gratis: modelos `opencode/*-free` (por ejemplo MiMo, DeepSeek, GLM,
-      LongCat, Beam y Flint).
-   2. NVIDIA NIM gratis: `nvidia/z-ai/glm-5.3` (principal) o
-      `nvidia/nvidia/nemotron-3-ultra-550b-a55b` (alternativa), solo si `opencode auth list`
-      muestra NVIDIA.
-   3. Kilo gratis: `kilo/kilo-auto/free`.
-   4. Requesty gratis: `requesty/nemotron-3-ultra-550b-a55b` (alternativa:
-      `requesty/nemotron-3-super-120b-a12b`), solo si `opencode auth list` muestra Requesty.
-   5. Google AI Studio gratis: `google/gemini-3.5-flash`, solo si `opencode auth list` muestra
-      Google; nunca leer ni copiar la clave.
-   6. Z.ai gratis: `zai/glm-4.7-flash` (alternativa `zai/glm-4.5-flash`), solo si
-      `opencode auth list` muestra Z.AI; limitar a un trabajador por vez.
-   7. OpenRouter gratis: `openrouter/...:free`; OpenCode y Pi comparten el cupo de OpenRouter.
+   1. OpenCode Zen gratis: modelos `opencode/*-free` (sin medición: no había cuota al correr
+      el benchmark).
+   2. Kilo gratis: `kilo/kilo-auto/free` (benchmark: 3/3 tareas, 18/18 tests; mejor medido).
+   3. NVIDIA NIM: `nvidia/z-ai/glm-5.3` (3/3, preciso pero lento; solo si `opencode auth list`
+      muestra NVIDIA).
+   4. Google AI Studio: `google/gemini-3.5-flash` (rápido, pero cuota baja); solo si
+      `opencode auth list` muestra Google. Nunca leer ni copiar la clave.
+   5. OpenRouter gratis: `openrouter/cohere/north-mini-code:free`; OpenCode y Pi comparten
+      el cupo de OpenRouter.
+   6. Requesty: `requesty/nemotron-3-ultra-550b-a55b` (alternativa:
+      `requesty/nemotron-3-super-120b-a12b`), solo si está disponible/configurado; omitir en
+      tareas con texto español por el fallo de Nemotron con tildes.
+   7. Z.ai: `zai/glm-4.7-flash`, solo si está disponible/configurado; nunca usarlo como
+      implementador porque el benchmark mostró que modificó tests. Si se usa en otro rol,
+      inspeccionar el diff de tests; limitar a un worker.
    8. Codex Luna: último escalón automático, solo al agotarse/no estar disponibles los gratuitos
       y si la cuota del coordinador supera el 30 %; anotar uso en la tarjeta e informarlo al final.
+   - Nemotron falló con tildes: no asignar modelos Nemotron a trabajo con texto en español.
    - Si OpenCode falla como programa, Pi puede ser trabajador alternativo; sigue aplicando la
      misma escalera de proveedores y el relevo obligatorio.
    - Si falla un modelo puntual, probar otro del mismo proveedor; si se agotó la cuenta, pasar
