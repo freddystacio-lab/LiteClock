@@ -115,6 +115,40 @@ export function venueEpochFromDayKey(dayKey: string, timeZone: string): number {
   return venueEpoch(year, month, day, 0, 0, timeZone);
 }
 
+/**
+ * Epoch del primer milisegundo con el rótulo local del día `YYYY-MM-DD` en la sede.
+ *
+ * La medianoche estimada de dos pasadas hace de arranque, pero cuando la medianoche
+ * consultada no existe (el reloj de la sede salta justo en la medianoche, como America/
+ * Santiago al entrar al horario de verano el 2026-09-06) aterriza una hora atrás y el
+ * rótulo local sigue siendo el del día anterior. Se avanza en pasos de una hora hasta
+ * caer dentro del día y se retrocede por segundos hasta el primer instante del día.
+ */
+export function venueDayStartMs(dayKey: string, timeZone: string): number {
+  const probe = venueEpochFromDayKey(dayKey, timeZone);
+  let inside = probe;
+  for (let step = 0; venueDayKey(inside, timeZone) !== dayKey; step += 1) {
+    if (step >= 48) throw new Error(`No se encontró el inicio de ${dayKey} en ${timeZone}`);
+    inside += 3_600_000;
+  }
+  while (venueDayKey(inside - 1000, timeZone) === dayKey) inside -= 1000;
+  return inside;
+}
+
+/**
+ * Epoch del último milisegundo inclusive del día `YYYY-MM-DD` de la sede: el primer
+ * instante con el rótulo del día calendario siguiente menos un milisegundo.
+ *
+ * Sumar 86_400_000 a la medianoche corta las marcas de la última noche en los días de
+ * 23 h (salto de verano) o las alarga en los de 25 h, y la medianoche estimada del día
+ * siguiente también queda una hora atrás cuando esa medianoche no existe. Con el par
+ * `venueDayStartMs` + `venueDayEndMs` un rango `from…to` cubre siempre el rótulo local
+ * completo del día.
+ */
+export function venueDayEndMs(dayKey: string, timeZone: string): number {
+  return venueDayStartMs(shiftDayKey(dayKey, 1), timeZone) - 1;
+}
+
 /** Epoch de una hora `HH:MM` de un día `YYYY-MM-DD` en la zona de la sede. */
 export function venueEpochFromDayTime(dayKey: string, time: string, timeZone: string): number {
   const [year, month, day] = dayKey.split("-").map((part) => Number(part));

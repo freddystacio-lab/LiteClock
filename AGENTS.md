@@ -25,9 +25,10 @@ Plan maestro: [`docs/PLAN.md`](docs/PLAN.md). Estado actual:
 
 ## Reglas de delegación (específicas de este proyecto)
 
-1. **Solo modelos gratuitos de OpenCode. Codex no se usa en este proyecto.** Si una tarea
-   parece necesitar un modelo más potente, no la ejecutes con Codex: acota el alcance, escribe
-   el contrato en la tarjeta y pide revisión al usuario.
+1. **Usa la cascada de proveedores de cuota de abajo. Codex Luna es el octavo escalón automático**
+   cuando los siete proveedores gratuitos están agotados o no configurados y la cuota de Codex
+   supera el 30 %. Regístralo en la tarjeta e infórmalo al final del turno. Si la cuota es menor,
+   deja la tarjeta en espera de cuota.
 2. **Máximo 2 agentes trabajando al mismo tiempo.** Mientras dos tarjetas corren en paralelo,
    el coordinador solo supervisa y no edita archivos de tarjetas en curso.
 3. Una tarjeta = un archivo en `docs/tasks/` = una rama = un worktree = un agente.
@@ -36,7 +37,7 @@ Plan maestro: [`docs/PLAN.md`](docs/PLAN.md). Estado actual:
 6. Worktrees en `~/projects/LiteClock-wt/<NN-nombre>`, cada uno con su propio `vp install`.
    Temporales, logs y capturas en `<worktree>/.tmp/` (ignorado por Git), nunca en `/tmp`.
 
-## Regla: cambio de modelo cuando se agota el uso
+## Regla: cambio de proveedor cuando se agota la cuota
 
 Los modelos gratuitos de OpenCode tienen cupo. **Solo** cuando el modelo en curso se esté
 quedando sin uso (error 429, "usage limit" o "rate limit" del proveedor, o el aviso de cuota en
@@ -53,19 +54,39 @@ la TUI):
    - Verifica el cambio en el pie del pane (`Build · <modelo>`) y que el `session id` sigue
      siendo el mismo. El campo `model` guardado en la base puede quedar desactualizado: el pie
      del pane es la fuente fiable.
-3. Escalera de modelos gratuitos, del más parecido al menos parecido:
-   1. `opencode/mimo-v2.6-flash-free`
-   2. `opencode/deepseek-v4.1-flash-free`
-   3. `opencode/glm-5.3-flash-free`
-   4. `opencode/longcat-2.5-preview-free`
-   5. `opencode/beam-free`
-   6. `opencode/flint-40b-free` (último recurso: menos capaz)
-   - Si el fallo es del modelo y no de la cuenta: `openrouter/minimax/minimax-m3.1-flash:free`.
+3. Elección por rol (sección 14 de `herdr-delegation`): si existe y tiene ≤14 días,
+   `~/projects/bench-modelos/resultados/ultimo.md` decide por resultados/coste/tiempo; mejor
+   modelo disponible para implementar y mejor modelo de otro proveedor para revisión crítica.
+   Si falta o está vencido, seguir la cascada siguiente e informar que conviene actualizarlo.
+4. Respaldo por proveedor (sección 13 de `herdr-delegation`; pasar al siguiente escalón
+   disponible cuando el actual se agote):
+   1. OpenCode Zen gratis: modelos `opencode/*-free` (por ejemplo MiMo, DeepSeek, GLM,
+      LongCat, Beam y Flint).
+   2. NVIDIA NIM gratis: `nvidia/z-ai/glm-5.3` (principal) o
+      `nvidia/nvidia/nemotron-3-ultra-550b-a55b` (alternativa), solo si `opencode auth list`
+      muestra NVIDIA.
+   3. Kilo gratis: `kilo/kilo-auto/free`.
+   4. Requesty gratis: `requesty/nemotron-3-ultra-550b-a55b` (alternativa:
+      `requesty/nemotron-3-super-120b-a12b`), solo si `opencode auth list` muestra Requesty.
+   5. Google AI Studio gratis: `google/gemini-3.5-flash`, solo si `opencode auth list` muestra
+      Google; nunca leer ni copiar la clave.
+   6. Z.ai gratis: `zai/glm-4.7-flash` (alternativa `zai/glm-4.5-flash`), solo si
+      `opencode auth list` muestra Z.AI; limitar a un trabajador por vez.
+   7. OpenRouter gratis: `openrouter/...:free`; OpenCode y Pi comparten el cupo de OpenRouter.
+   8. Codex Luna: último escalón automático, solo al agotarse/no estar disponibles los gratuitos
+      y si la cuota del coordinador supera el 30 %; anotar uso en la tarjeta e informarlo al final.
+   - Si OpenCode falla como programa, Pi puede ser trabajador alternativo; sigue aplicando la
+     misma escalera de proveedores y el relevo obligatorio.
+   - Si falla un modelo puntual, probar otro del mismo proveedor; si se agotó la cuenta, pasar
+     al proveedor siguiente. OpenCode y Pi comparten el cupo de OpenRouter.
+   - Groq no sirve como trabajador OpenCode; no asignar trabajadores a ese proveedor.
    - `opencode/nemotron-3.5-super-vl-free` es multimodal: solo para trabajo con imágenes.
-4. No cambies de modelo si el actual todavía responde: un cambio a mitad de tarea cambia el
-   estilo de las respuestas y puede desalinear el trabajo ya hecho.
-5. Deja constancia en la sección Entrega de la tarjeta: modelo usado, momento del cambio y si
-   algo quedó a medias.
+5. No cambies de modelo si el actual todavía responde: un cambio a mitad de tarea cambia el
+   estilo de las respuestas y puede desalinear el trabajo ya hecho, salvo cuando hay que
+   cambiar de proveedor por cuota.
+6. **Antes de cada cambio de modelo, proveedor o trabajador**, crea un commit WIP local sin push
+   y reemplaza la sección `## Relevo` de la tarjeta (máximo 15 líneas) con hecho, pendiente,
+   motivo/error y comandos exactos para continuar. Reutiliza el mismo worktree y rama.
 
 El coordinador cambia el modelo de un worker desde su pane (`ctrl+x m`, filtrar con
 `herdr pane send-text <pane> "<nombre>"` y `Enter`). El modelo del propio coordinador lo cambia

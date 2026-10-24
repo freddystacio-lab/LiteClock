@@ -12,9 +12,10 @@
 import { fetch as voidFetch, FetchError } from "void/client";
 import type { ApiErrorBody, ErrorCode, PublicUser, Role } from "../../shared/auth/contracts";
 import type { HoursReport, VenueHoursReport } from "../../shared/hours/contracts";
+import type { ReportKind, ReportSummary } from "../../shared/reports/contracts";
 
-// El contrato de horas vive en `shared/hours`: el servidor y el navegador usan el
-// mismo tipo, así que no puede desincronizarse.
+// Los contratos de horas y reportes viven en `shared/`: el servidor y el navegador usan
+// los mismos tipos, así que no pueden desincronizarse.
 export type {
   HoursDay,
   HoursReport,
@@ -22,6 +23,13 @@ export type {
   VenueHoursStaffEntry,
 } from "../../shared/hours/contracts";
 export type { HoursAnomaly, HoursSession } from "../../shared/hours/calc";
+export type {
+  ReportDayRow,
+  ReportKind,
+  ReportStaffRow,
+  ReportSummary,
+  ReportTotals,
+} from "../../shared/reports/contracts";
 
 /** Rutas que consume el PWA del trabajador. */
 export type ApiPath =
@@ -41,6 +49,7 @@ export type ApiPath =
   | `/api/shifts/${string}`
   | "/api/hours"
   | "/api/hours/venue"
+  | "/api/reports/summary"
   | "/api/supervisor/marks"
   | "/api/supervisor/corrections"
   | `/api/supervisor/corrections/${string}/review`;
@@ -447,6 +456,43 @@ export async function getVenueHours(
   if (params.from !== undefined) query.from = String(params.from);
   if (params.to !== undefined) query.to = String(params.to);
   return request<VenueHoursReport>("/api/hours/venue", { query });
+}
+
+/* ------------------------------------------------------------------ *
+ * Reportes y CSV (tarjeta 09)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Resumen del período para la pantalla de reportes.
+ *
+ * `from` y `to` son obligatorios (contrato de la tarjeta 09): la pantalla los envía
+ * siempre. Con `report:read:self` el servidor ignora a otras personas y responde con el
+ * resumen propio.
+ */
+export async function getReportSummary(params: {
+  from: number;
+  to: number;
+  staffId?: string;
+}): Promise<ReportSummary> {
+  const query: Record<string, string> = {};
+  query.from = String(params.from);
+  query.to = String(params.to);
+  if (params.staffId) query.staffId = params.staffId;
+  return request<ReportSummary>("/api/reports/summary", { query });
+}
+
+/**
+ * URL de descarga del CSV con los filtros activos. Se usa como `href` de un enlace: el
+ * navegador descarga el archivo con la sesión (cookie) y respeta el
+ * `Content-Disposition` del servidor.
+ */
+export function reportCsvUrl(
+  kind: ReportKind,
+  params: { from: number; to: number; staffId?: string },
+): string {
+  const parts = [`kind=${kind}`, `from=${String(params.from)}`, `to=${String(params.to)}`];
+  if (params.staffId) parts.push(`staffId=${encodeURIComponent(params.staffId)}`);
+  return `/api/reports/export.csv?${parts.join("&")}`;
 }
 
 /* ------------------------------------------------------------------ *

@@ -13,11 +13,20 @@ import { VenueHoursScreen } from "../features/hours/VenueHoursScreen";
 import { MarkScreen } from "../features/marks/MarkScreen";
 import { MyShiftsScreen } from "../features/shifts/MyShiftsScreen";
 import { PlanningScreen } from "../features/shifts/PlanningScreen";
+import { ReportsScreen } from "../features/reports/ReportsScreen";
 import { SupervisorScreen } from "../features/supervisor/SupervisorScreen";
 import { useOffline } from "./OfflineProvider";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
-type View = "mark" | "shifts" | "planning" | "hours" | "venueHours" | "supervisor" | "settings";
+type View =
+  | "mark"
+  | "shifts"
+  | "planning"
+  | "hours"
+  | "venueHours"
+  | "reports"
+  | "supervisor"
+  | "settings";
 
 function OfflineBanner() {
   return (
@@ -39,6 +48,10 @@ export function AppShell() {
   const canSeeHours = session?.permissions.includes("report:read:self") ?? false;
   const canSeeVenueHours = session?.permissions.includes("report:read:venue") ?? false;
 
+  // La pantalla de reportes (resumen del período y CSV) es para quien ve datos de la
+  // sede; un trabajador con `report:read:self` ya tiene sus horas en «Mis horas».
+  const canSeeReports = canSeeVenueHours;
+
   // El panel de supervisión solo existe para quien ve las marcas de la sede.
   const canSupervise = session?.permissions.includes("mark:read:venue") ?? false;
 
@@ -53,7 +66,8 @@ export function AppShell() {
     if (!canPlan && view === "planning") setView("shifts");
     if (!canSeeHours && view === "hours") setView("shifts");
     if (!canSeeVenueHours && view === "venueHours") setView("shifts");
-  }, [canPlan, canSeeHours, canSeeVenueHours, view]);
+    if (!canSeeReports && view === "reports") setView("shifts");
+  }, [canPlan, canSeeHours, canSeeVenueHours, canSeeReports, view]);
 
   // Igual con el panel de supervisión: sin permiso vuelve a los turnos propios.
   useEffect(() => {
@@ -122,6 +136,7 @@ export function AppShell() {
         {view === "planning" ? <PlanningScreen /> : null}
         {view === "hours" ? <MyHoursScreen /> : null}
         {view === "venueHours" ? <VenueHoursScreen /> : null}
+        {view === "reports" ? <ReportsScreen /> : null}
         {view === "supervisor" ? <SupervisorScreen /> : null}
         {view === "settings" ? <SettingsScreen /> : null}
       </main>
@@ -161,6 +176,16 @@ export function AppShell() {
             onClick={() => setView("venueHours")}
           >
             Horas sede
+          </button>
+        ) : null}
+        {canSeeReports ? (
+          <button
+            className={`nav-button${view === "reports" ? " nav-button-active" : ""}`}
+            type="button"
+            aria-current={view === "reports" ? "page" : undefined}
+            onClick={() => setView("reports")}
+          >
+            Reportes
           </button>
         ) : null}
         {canPlan ? (

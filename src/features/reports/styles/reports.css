@@ -1,0 +1,167 @@
+/* Reportes: resumen del período, tabla por persona y barras por día. */
+
+.reports-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Filtros --------------------------------------------------------------- */
+
+.reports-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.reports-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Tarjetas de totales: reuso del estilo de horas y uno propio para anomalías */
+
+.reports-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.6rem;
+}
+
+.reports-total-anomalies {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+/* Los rótulos largos ("Trabajadas") no parten entre letras en móviles angostos: el
+   tamaño y el tracking del estilo de horas quedan apenas por encima del ancho de la
+   tarjeta con `minmax(7rem, 1fr)`. */
+.reports-totals .hours-total-label {
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.reports-total-anomalies .hours-total-value {
+  color: #fde68a;
+}
+
+/* Bloques --------------------------------------------------------------- */
+
+.reports-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.reports-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.reports-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.reports-export .button {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+/* Tabla por persona ------------------------------------------------------ */
+
+.reports-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.reports-table {
+  width: max-content;
+  min-width: min(100%, 30rem);
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.reports-table th,
+.reports-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.reports-table thead th {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reports-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-num {
+  text-align: right;
+}
+
+/* Barras por día (CSS, sin librerías) ------------------------------------ */
+
+.reports-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reports-chart-row {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) minmax(4rem, 1fr) minmax(6rem, auto);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reports-chart-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.reports-chart-track {
+  display: block;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.reports-chart-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent) 45%, rgba(251, 191, 36, 0.75));
+  min-width: 2px;
+}
+
+.reports-chart-value {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 26rem) {
+  .reports-chart-row {
+    grid-template-columns: minmax(4.5rem, auto) 1fr;
+  }
+
+  .reports-chart-value {
+    grid-column: 2;
+    color: var(--text-muted);
+  }
+}

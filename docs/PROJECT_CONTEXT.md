@@ -5,8 +5,8 @@
 | Prioridad | Fuente                                                       | Contenido                                                                         |
 | --------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | 1         | [`PLAN.md`](PLAN.md)                                         | Alcance aprobado, stack, diseño de validación, reglas de horas, tarjetas, riesgos |
-| 2         | [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md)                   | Estado real de la sesión: qué se hizo, qué se verificó, qué sigue                 |
-| 3         | [`../AGENTS.md`](../AGENTS.md)                               | Reglas del proyecto: stack, delegación (solo modelos gratuitos), verificación     |
+| 2         | [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md)                   | Estado actual, qué se verificó, riesgos y continuidad                             |
+| 3         | [`../AGENTS.md`](../AGENTS.md)                               | Reglas del proyecto: stack, cascada de proveedores, delegación y verificación     |
 | 4         | [`tasks/`](tasks/)                                           | Contratos de trabajo: una tarjeta por agente, con alcance y criterios             |
 | 5         | [`../db/schema.ts`](../db/schema.ts)                         | Esquema de datos y checks (fuente de verdad de la base)                           |
 | 6         | [`../shared/auth/policy.ts`](../shared/auth/policy.ts)       | Matriz de permisos por rol                                                        |
@@ -33,6 +33,6 @@
 1. La sede activa sale de la **sesión**, nunca del cuerpo de la petición.
 2. La hora oficial de una marca la define el **servidor**.
 3. El nivel de garantía de una marca se guarda siempre y se muestra al supervisor.
-4. Sin Codex en este proyecto: la revisión del núcleo crítico la hace el coordinador con
-   contratos escritos y tests que fijan las invariantes.
+4. En el núcleo crítico, contratos y tests fijan invariantes; la revisión independiente usa
+   otro proveedor. La escalera gratuita y el eventual Codex Luna siguen `AGENTS.md`.
 5. Máximo dos agentes trabajando a la vez.
