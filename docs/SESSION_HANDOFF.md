@@ -1,6 +1,6 @@
 # Handoff de LiteClock
 
-Actualizado: 2026-10-24 · Rama activa: `main` @ `15f554a` · Sin publicación remota.
+Actualizado: 2026-10-24 · Rama activa: `main` @ `7e7006f` · Sin publicación remota.
 
 ## Estado actual
 
@@ -37,13 +37,13 @@ Actualizado: 2026-10-24 · Rama activa: `main` @ `15f554a` · Sin publicación r
 
 ## Políticas y riesgos
 
-- La escalera de trabajadores vigente está en `AGENTS.md` y sigue la sección 13 de
-  `herdr-delegation`; escoger modelos por rol según sección 14 cuando el archivo del benchmark
-  exista. En esta sesión `~/projects/bench-modelos/resultados/ultimo.md` no existía, por lo que
-  se usó la cascada por proveedor; conviene actualizar el benchmark.
-- `docs/PLAN.md` y `AGENTS.md` están alineados con el benchmark por rol y la cascada vigente de
-  ocho escalones, incluido Codex Luna al final si la cuota supera 30 %. El benchmark no estaba
-  disponible; conviene actualizarlo.
+- La selección de modelos por rol sigue la sección 14 de `herdr-delegation`; el benchmark vigente
+  `~/projects/bench-modelos/resultados/ultimo.md` fue actualizado el 2026-10-24.
+- `docs/PLAN.md` y `AGENTS.md` siguen el benchmark disponible del 2026-10-24 y su cascada:
+  Zen → Kilo → NVIDIA GLM-5.3 → Google → OpenRouter → Requesty → Z.ai → Luna. Kilo fue el mejor
+  medido; Z.ai modificó tests y no es implementador; Nemotron falló con tildes y se omite en
+  tareas con texto español. Codex Luna es automático solo tras agotar los gratuitos y con cuota
+  sobre 30 %.
 - Sigue pendiente una prueba manual del registro real de passkeys en un dispositivo.
 - Worktree `10-e2e-playwright` retirado tras descartar su única marca automática `hasInstallScript`
   del lockfile; la rama `feat/10-e2e-playwright` se conserva. Workers cerrados.
