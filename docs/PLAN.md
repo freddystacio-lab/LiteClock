@@ -49,8 +49,12 @@ objetiva de saber si una marca la hizo la persona correspondiente.
 | Supervisor     | Puede marcar en behalf y corregir, siempre con motivo y sello visible                                      |
 | Horas y extras | Reglas por defecto configurables por sede (ver §7)                                                         |
 | Dependencias   | Aprobadas: `@simplewebauthn/server` + `/browser`, `vite-plugin-pwa`, `@zxing/browser`, `@playwright/test`  |
-| Modelos        | **Solo OpenCode gratuito. Codex no se usa en este proyecto**                                               |
+| Modelos        | Ranking por rol y cascada vigente de `AGENTS.md`; Groq no sirve como trabajador.                           |
 | Concurrencia   | Máximo 2 agentes trabajando al mismo tiempo                                                                |
+
+La selección por rol usa `~/projects/bench-modelos/resultados/ultimo.md` si tiene ≤14 días;
+si falta o caduca, rige la cascada de ocho escalones de `AGENTS.md`, incluido Codex Luna
+automático solo tras agotar los siete proveedores gratuitos y con cuota sobre 30 %.
 
 ## 6. Stack
 
@@ -126,15 +130,15 @@ paralelas). O1–O4 corren **dos trabajadores como máximo**, nunca dos del núc
 
 ## 10. Riesgos
 
-| Riesgo                                                                     | Mitigación                                                                                                                                                                                |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alguien marca por otro desde el terminal compartido                        | Garantía `low` visible + bloqueo por intentos + el supervisor lo ve de inmediato                                                                                                          |
-| Reloj del teléfono desincronizado                                          | El servidor define la hora; se guarda la desviación                                                                                                                                       |
-| Duplicados al sincronizar offline                                          | UUID idempotente + ventana de 72 h                                                                                                                                                        |
-| Captura de pantalla del QR                                                 | Token de un solo uso con TTL 60 s                                                                                                                                                         |
-| **Sin revisor externo del núcleo crítico** (no hay Codex en este proyecto) | Contrato escrito, tests que fijan las invariantes (aislamiento, 401/403, idempotencia) y revisión manual del coordinador antes de integrar; el usuario revisa la tarjeta de auth/permisos |
-| Reglas de extras mal implementadas (afecta plata)                          | Tabla de casos fijada en la tarjeta 07 + tests con esa tabla                                                                                                                              |
-| `vite-plugin-pwa` pide peer `vite ^8` y el fork es `1.3.0`                 | Build validado por el coordinador; si falla, service worker propio                                                                                                                        |
+| Riesgo                                                     | Mitigación                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Alguien marca por otro desde el terminal compartido        | Garantía `low` visible + bloqueo por intentos + el supervisor lo ve de inmediato                 |
+| Reloj del teléfono desincronizado                          | El servidor define la hora; se guarda la desviación                                              |
+| Duplicados al sincronizar offline                          | UUID idempotente + ventana de 72 h                                                               |
+| Captura de pantalla del QR                                 | Token de un solo uso con TTL 60 s                                                                |
+| Revisión del núcleo crítico                                | Contrato, tests de invariantes y revisor independiente de otro proveedor, siguiendo `AGENTS.md`. |
+| Reglas de extras mal implementadas (afecta plata)          | Tabla de casos fijada en la tarjeta 07 + tests con esa tabla                                     |
+| `vite-plugin-pwa` pide peer `vite ^8` y el fork es `1.3.0` | Build validado por el coordinador; si falla, service worker propio                               |
 
 ## 11. Decisiones pendientes
 
