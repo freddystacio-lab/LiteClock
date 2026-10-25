@@ -2,12 +2,24 @@
  * Ajustes del trabajador: dispositivo, passkeys y cierre de sesión.
  */
 import { useEffect, useState } from "react";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useOffline } from "../../app/OfflineProvider";
 import { useAuth } from "../../features/auth/AuthProvider";
-import { listPasskeys, type PasskeySummary } from "../../lib/api";
+import {
+  ApiError,
+  DEVICE_LABEL_MAX,
+  deviceLabelProblem,
+  emptyPasskeysCopy,
+  listPasskeys,
+  registerPasskey,
+  type PasskeySummary,
+} from "../../lib/api";
 import { loadDeviceProfile, saveDeviceName, type DeviceProfile } from "../../lib/device";
 import { formatDateTime } from "../../lib/time";
 import "./styles/settings.css";
+
+/** Aviso que deja la ceremonia de registro en pantalla. */
+type RegisterMessage = { tone: "ok" | "warning" | "error"; text: string };
 
 export function SettingsScreen() {
   const { signOut } = useAuth();
@@ -18,6 +30,20 @@ export function SettingsScreen() {
   const [passkeys, setPasskeys] = useState<PasskeySummary[] | null>(null);
   const [passkeysError, setPasskeysError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // La ceremonia existe solo con contexto seguro (https o localhost) y WebAuthn:
+  // sin eso Ajustes sigue funcionando en modo lectura. Una evaluación al montar:
+  // la capacidad del navegador no cambia durante la sesión.
+  const [canRegister] = useState(
+    () =>
+      typeof window !== "undefined" && window.isSecureContext === true && browserSupportsWebAuthn(),
+  );
+
+  // Registro de passkeys: etiqueta capturada antes de la ceremonia y estados claros.
+  const [label, setLabel] = useState("");
+  const [labelProblem, setLabelProblem] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
+  const [registerMessage, setRegisterMessage] = useState<RegisterMessage | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,6 +89,42 @@ export function SettingsScreen() {
     }
   }
 
+  async function handleRegister(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (registering) return;
+    // La etiqueta se captura y valida antes de empezar la ceremonia.
+    const problem = deviceLabelProblem(label);
+    if (problem) {
+      setLabelProblem(problem);
+      return;
+    }
+    setLabelProblem(null);
+    setRegisterMessage(null);
+    setRegistering(true);
+    try {
+      const registration = await registerPasskey(label);
+      // Éxito real: la lista del servidor ya incluye la passkey nueva.
+      setPasskeys(registration.passkeys);
+      setPasskeysError(null);
+      setLabel("");
+      setRegisterMessage({
+        tone: "ok",
+        text: `Passkey «${registration.deviceLabel}» registrada.`,
+      });
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "No se pudo registrar la passkey.";
+      const canceled = error instanceof ApiError && error.code === "WEBAUTHN_CANCELED";
+      // La lista previa queda intacta y el mensaje invita a reintentar; nada se
+      // imprime en consola con datos de la credencial o del challenge.
+      setRegisterMessage({ tone: canceled ? "warning" : "error", text: message });
+    } finally {
+      setRegistering(false);
+    }
+  }
+
   return (
     <div className="settings-screen">
       <section className="settings-section">
@@ -94,16 +156,57 @@ export function SettingsScreen() {
         </form>
       </section>
 
-      <section className="settings-section">
+      <section className="settings-section" aria-busy={registering}>
         <h2 className="section-title">Passkeys</h2>
         {passkeysError ? <p className="message message-warning">{passkeysError}</p> : null}
+        {canRegister ? (
+          <form className="settings-form" onSubmit={handleRegister}>
+            <label className="field">
+              <span className="field-label">Nombre de la nueva passkey</span>
+              <input
+                className="field-input"
+                type="text"
+                maxLength={DEVICE_LABEL_MAX}
+                value={label}
+                onChange={(event) => {
+                  setLabel(event.target.value);
+                  setLabelProblem(null);
+                }}
+                placeholder="Teléfono de Ana"
+                disabled={registering}
+              />
+            </label>
+            {labelProblem ? (
+              <p className="message message-error" role="alert">
+                {labelProblem}
+              </p>
+            ) : null}
+            <button className="button button-primary" type="submit" disabled={registering}>
+              Registrar passkey
+            </button>
+          </form>
+        ) : (
+          <p className="message message-warning">
+            Este navegador o conexión no permite crear passkeys (necesita HTTPS o localhost).
+          </p>
+        )}
+        {/* Región viva siempre montada: el lector de pantalla anuncia el arranque de la
+            ceremonia («Esperando el autenticador…») y su resultado sin remontar el nodo. */}
+        <div aria-live="polite" aria-atomic="true">
+          {registering ? <p className="muted">Esperando el autenticador…</p> : null}
+          {registerMessage ? (
+            <p
+              className={`message message-${registerMessage.tone}`}
+              role={registerMessage.tone === "ok" ? "status" : "alert"}
+            >
+              {registerMessage.text}
+            </p>
+          ) : null}
+        </div>
         {passkeys === null ? (
           <p className="muted">Cargando passkeys…</p>
         ) : passkeys.length === 0 ? (
-          <p className="muted">
-            Este dispositivo todavía no tiene passkeys registradas. El registro de passkeys queda
-            pendiente en el servidor.
-          </p>
+          <p className="muted">{emptyPasskeysCopy(canRegister)}</p>
         ) : (
           <ul className="passkey-list">
             {passkeys.map((passkey) => (

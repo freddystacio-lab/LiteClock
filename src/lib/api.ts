@@ -10,6 +10,11 @@
  *   extremo sin tocar el resto del cliente.
  */
 import { fetch as voidFetch, FetchError } from "void/client";
+import { startRegistration } from "@simplewebauthn/browser";
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  RegistrationResponseJSON,
+} from "@simplewebauthn/browser";
 import type { ApiErrorBody, ErrorCode, PublicUser, Role } from "../../shared/auth/contracts";
 import type { HoursReport, VenueHoursReport } from "../../shared/hours/contracts";
 import type { ReportKind, ReportSummary } from "../../shared/reports/contracts";
@@ -44,6 +49,8 @@ export type ApiPath =
   | "/api/passkeys"
   | "/api/passkeys/assertion"
   | "/api/passkeys/assertion/options"
+  | "/api/passkeys/register/options"
+  | "/api/passkeys/register/verify"
   | "/api/shifts"
   | "/api/shifts/venue"
   | `/api/shifts/${string}`
@@ -152,7 +159,12 @@ export type PasskeySummary = {
   lastUsedAt: number | null;
 };
 
-export type ApiErrorCode = ErrorCode | "NETWORK_ERROR" | "ENDPOINT_MISSING";
+export type ApiErrorCode =
+  | ErrorCode
+  | "NETWORK_ERROR"
+  | "ENDPOINT_MISSING"
+  | "WEBAUTHN_CANCELED"
+  | "WEBAUTHN_FAILED";
 
 /** Challenge de aserción emitido por el servidor (cookie firmada `liteclock.assertion`). */
 export type AssertionChallenge = { challenge: string; expiresAt: number };
@@ -351,6 +363,212 @@ export async function requestAssertionChallenge(): Promise<AssertionChallenge> {
     }
     throw error;
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Registro de passkeys en Ajustes (tarjeta 12)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Límite de la etiqueta de dispositivo que valida el servidor
+ * (`MAX_DEVICE_LABEL` de `shared/passkeys/registration.ts`, solo lectura).
+ */
+export const DEVICE_LABEL_MAX = 100;
+
+/** Opciones de registro del servidor: las de la librería más la caducidad del challenge. */
+export type PasskeyRegistrationOptions = PublicKeyCredentialCreationOptionsJSON & {
+  expiresAt: number;
+};
+
+/**
+ * Por qué la etiqueta no se puede usar: un mensaje listo para mostrar; `null` si vale.
+ * Se valida ANTES de pedir opciones: la ceremonia no empieza con etiqueta inválida.
+ */
+export function deviceLabelProblem(label: string): string | null {
+  const trimmed = label.trim();
+  if (trimmed.length === 0) {
+    return "Ingresa un nombre para reconocer esta passkey (por ejemplo, «Teléfono de Ana»).";
+  }
+  if (trimmed.length > DEVICE_LABEL_MAX) {
+    return `El nombre no puede pasar de ${DEVICE_LABEL_MAX} caracteres.`;
+  }
+  return null;
+}
+
+/**
+ * Texto de la lista vacía de Ajustes. Solo cuando el registro está disponible en este
+ * contexto (HTTPS o localhost) el mensaje invita a crear una; si no, es neutro: no se
+ * pide una acción que este navegador no puede hacer aquí.
+ */
+export function emptyPasskeysCopy(canRegister: boolean): string {
+  return canRegister
+    ? "Todavía no tienes passkeys registradas. Crea una con un nombre que la identifique."
+    : "Todavía no tienes passkeys registradas.";
+}
+
+/**
+ * Paso 1 del contrato: opciones de registro del propio trabajador. El challenge y su
+ * cookie HttpOnly quedan bajo control del servidor; aquí solo se pasan al navegador,
+ * nunca se guardan ni se muestran.
+ */
+export async function fetchPasskeyRegistrationOptions(): Promise<PasskeyRegistrationOptions> {
+  return request<PasskeyRegistrationOptions>("/api/passkeys/register/options", {
+    method: "POST",
+    body: {},
+  });
+}
+
+/**
+ * Paso 3 del contrato: verifica y guarda la credencial que creó el navegador. El
+ * servidor exige el challenge de la cookie de esta sesión y la etiqueta recortada
+ * (`v.pipe(v.trim(), …)`); se envía ya recortada para que el contrato se cumpla igual
+ * aunque el servidor cambie.
+ */
+export async function verifyPasskeyRegistration(
+  credential: RegistrationResponseJSON,
+  deviceLabel: string,
+): Promise<PasskeySummary> {
+  return request<PasskeySummary>("/api/passkeys/register/verify", {
+    method: "POST",
+    body: { credential, deviceLabel },
+  });
+}
+
+/**
+ * Mensaje claro de lo que el navegador no pudo hacer en la ceremonia. No incluye
+ * datos técnicos de la credencial ni del challenge: nada de eso va a consola o UI.
+ */
+export function describeWebAuthnError(error: unknown): { message: string; canceled: boolean } {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "NotAllowedError") {
+    return {
+      // Lo lanza el navegador al cancelar, cerrar la ventana o agotar el tiempo.
+      message:
+        "El navegador cerró el registro (se canceló o se agotó el tiempo). Puedes iniciarlo de nuevo.",
+      canceled: true,
+    };
+  }
+  if (name === "InvalidStateError") {
+    return {
+      message:
+        "Esta passkey ya está creada en el autenticador. No hace falta registrarla otra vez.",
+      canceled: true,
+    };
+  }
+  if (name === "NotSupportedError" || name === "SecurityError") {
+    return {
+      message:
+        "Este navegador no permitió crear la passkey. Prueba con otro navegador o dispositivo.",
+      canceled: false,
+    };
+  }
+  return {
+    message: "El navegador no pudo crear la passkey. Puedes reintentarlo.",
+    canceled: false,
+  };
+}
+
+/**
+ * Puertos de la ceremonia. Por defecto el navegador y el servidor reales; en los
+ * tests se reemplazan por dobles para probar orden, cancelación y errores de API
+ * sin un autenticador WebAuthn.
+ */
+export type PasskeyRegistrationPort = {
+  /** Paso 1: opciones emitidas por el servidor (challenge en su cookie). */
+  declareOptions: () => Promise<PasskeyRegistrationOptions>;
+  /** Paso 2: ceremonia `startRegistration` del navegador. */
+  createCredential: (options: PasskeyRegistrationOptions) => Promise<RegistrationResponseJSON>;
+  /** Paso 3: verify en el servidor con la credencial y la etiqueta recortada. */
+  sendVerify: (
+    credential: RegistrationResponseJSON,
+    deviceLabel: string,
+  ) => Promise<PasskeySummary>;
+  /** Paso 4: refresco de la lista del servidor. */
+  refreshList: () => Promise<PasskeySummary[]>;
+};
+
+export function defaultPasskeyRegistrationPort(): PasskeyRegistrationPort {
+  return {
+    declareOptions: fetchPasskeyRegistrationOptions,
+    // El servidor envuelve las opciones de la librería con `expiresAt` (caducidad del
+    // challenge, asunto del servidor); `startRegistration` espera el JSON sin esa clave,
+    // así que se descarta aquí y nunca llega al navegador.
+    createCredential: ({ expiresAt: _expiresAt, ...optionsJSON }) =>
+      startRegistration({ optionsJSON }),
+    sendVerify: verifyPasskeyRegistration,
+    refreshList: listPasskeys,
+  };
+}
+
+export type PasskeyRegistrationResult = {
+  /** Lista del servidor ya actualizada, con la passkey nueva dentro. */
+  passkeys: PasskeySummary[];
+  /** Etiqueta que quedó registrada, ya recortada. */
+  deviceLabel: string;
+};
+
+/**
+ * Ceremonia completa de registro:
+ *
+ * 1. valida la etiqueta (capturada antes de empezar) y pide opciones;
+ * 2. corre `startRegistration` en el navegador: si se cancela o falla, NO se
+ *    llama ni a verify ni al refresco;
+ * 3. envía la credencial a `/api/passkeys/register/verify`;
+ * 4. refresca `GET /api/passkeys`. Sin lista nueva NO hay éxito: la UI no puede
+ *    prometer una passkey que no esté en la lista del servidor.
+ *
+ * Los errores llegan con mensaje listo para mostrar en pantalla.
+ */
+export async function registerPasskey(
+  label: string,
+  ports: PasskeyRegistrationPort = defaultPasskeyRegistrationPort(),
+): Promise<PasskeyRegistrationResult> {
+  const problem = deviceLabelProblem(label);
+  if (problem) {
+    throw new ApiError(problem, 400, "INVALID_INPUT");
+  }
+  const cleanLabel = label.trim();
+
+  // 1. Opciones: el challenge vive en la cookie del servidor, no aquí.
+  const options = await ports.declareOptions();
+
+  // 2. Ceremonia del navegador. Cancelar NO llega a verify.
+  let credential: RegistrationResponseJSON;
+  try {
+    credential = await ports.createCredential(options);
+  } catch (error: unknown) {
+    const described = describeWebAuthnError(error);
+    throw new ApiError(
+      described.message,
+      0,
+      described.canceled ? "WEBAUTHN_CANCELED" : "WEBAUTHN_FAILED",
+    );
+  }
+
+  // 3. Verify con la etiqueta capturada y recortada.
+  const created = await ports.sendVerify(credential, cleanLabel);
+
+  // 4. El éxito exige la lista del servidor confirmándola. Si el refresco falla o
+  //    omite la credencial, la passkey SÍ quedó registrada y el mensaje lo dice:
+  //    nunca un éxito falso, nunca un pánico que invite a repetir el registro.
+  let list: PasskeySummary[];
+  try {
+    list = await ports.refreshList();
+  } catch {
+    throw new ApiError(
+      "La passkey se registró, pero la lista no quedó actualizada. Abre Ajustes de nuevo para confirmarla.",
+      0,
+      "INTERNAL_ERROR",
+    );
+  }
+  if (!list.some((passkey) => passkey.id === created.id)) {
+    throw new ApiError(
+      "La passkey se registró, pero la lista no quedó actualizada. Abre Ajustes de nuevo para confirmarla.",
+      0,
+      "INTERNAL_ERROR",
+    );
+  }
+  return { passkeys: list, deviceLabel: cleanLabel };
 }
 
 /* ------------------------------------------------------------------ *
