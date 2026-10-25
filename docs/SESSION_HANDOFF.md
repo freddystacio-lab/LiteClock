@@ -1,6 +1,6 @@
 # Estado — LiteClock
 
-Actualizado: 2026-10-25 · Coordinador: OpenCode · Rama: `main` @ `fb5d0dc`
+Actualizado: 2026-10-25 · Coordinador: GPT-6 Luna · Rama: `main` @ `fb5d0dc`
 
 ## Tarjetas
 
@@ -37,7 +37,7 @@ Actualizado: 2026-10-25 · Coordinador: OpenCode · Rama: `main` @ `fb5d0dc`
 ## Bloqueos y pendientes del usuario
 
 - **Jorge:** falta un teléfono/dispositivo real para validar passkey con huella o rostro.
-- `main` local quedará 9 commits por delante de `origin/main` al guardar este handoff;
+- `main` local quedará 10 commits por delante de `origin/main` al guardar este handoff;
   `origin/main` sigue en `22a3280`. El cambio 12 está aparte en su rama.
   La integración local necesita autorización explícita:
 
@@ -45,12 +45,15 @@ Actualizado: 2026-10-25 · Coordinador: OpenCode · Rama: `main` @ `fb5d0dc`
   git merge --squash feat/12-passkey-registration-ui
   ```
 
-- Worktree de revisión conservado porque `package-lock.json` tiene únicamente la marca automática
-  `hasInstallScript`; retirarlo requiere descartar esa marca:
+- Los worktrees de implementación y revisión conservan únicamente la marca automática
+  `hasInstallScript` en `package-lock.json`; no se incluyó en commits. Tras autorizar la integración,
+  su limpieza requiere descartar esa marca:
 
   ```bash
+  git -C /home/freddy/projects/LiteClock-wt/12-passkey-registration-ui restore -- package-lock.json
   git -C /home/freddy/projects/LiteClock-wt/12-passkey-review restore -- package-lock.json
   git -C /home/freddy/projects/LiteClock worktree remove /home/freddy/projects/LiteClock-wt/12-passkey-review
+  git -C /home/freddy/projects/LiteClock worktree remove /home/freddy/projects/LiteClock-wt/12-passkey-registration-ui
   ```
 
 - Cloudflare requiere que el usuario inicie sesión antes de cualquier deploy.
