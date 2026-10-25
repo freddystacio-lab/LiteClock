@@ -8,7 +8,7 @@ Actualizado: 2026-10-25 · Coordinador: GPT-6 Luna · Rama: `main` @ `fb5d0dc`
 | -------------------------------- | ---------------------------------------------- | --------------------------------------------- |
 | 00–08                            | Completas                                      | En `main` local antes de O4                   |
 | 09–11                            | Completas                                      | O4 en `49546f4`                               |
-| 12 · Alta de passkeys en Ajustes | Implementada y revisada; integración pendiente | `feat/12-passkey-registration-ui` @ `5eec13f` |
+| 12 · Alta de passkeys en Ajustes | Implementada y revisada; integración pendiente | `feat/12-passkey-registration-ui` @ `ce0799e` |
 
 ## Trabajo activo
 
@@ -18,8 +18,8 @@ Actualizado: 2026-10-25 · Coordinador: GPT-6 Luna · Rama: `main` @ `fb5d0dc`
 
 - Tras autorización, integrar localmente la rama 12; no hacer push, PR ni deploy.
 - Probar la ceremonia de passkey en un teléfono real con huella/rostro.
-- Abrir una tarjeta separada para revisar el guard CSRF preexistente: `guardRequest` está definido,
-  pero las rutas de mutación no lo invocan; queda fuera del cambio 12.
+- El guard CSRF sí se aplica al flujo: las rutas de registro llaman `authenticated(c)`, que invoca
+  `guardRequest(c)`; la alarma del revisor fue un falso positivo por no seguir el helper.
 
 ## Verificación de la tarjeta 12
 
@@ -29,15 +29,15 @@ Actualizado: 2026-10-25 · Coordinador: GPT-6 Luna · Rama: `main` @ `fb5d0dc`
   seguridad en el cliente y que H2–H4 quedaron corregidos.
 - El test focal independiente no llegó a ejecutar: faltaba `.void/tsconfig.json`; `void prepare`
   lo regeneró. Ninguna aserción falló. La ceremonia física sigue sin verificar.
-- El revisor identificó un riesgo preexistente: `shared/auth/http.ts` define `guardRequest`, pero
-  ninguna ruta de mutación lo aplica. No se amplió esta tarjeta al backend.
+- Revisión independiente: H2–H4 corregidos; H1 descartado al comprobar que `authenticated(c)` llama
+  `guardRequest(c)` antes de la operación.
 - La política de modelos manda: implementación GLM-5.3-Flash Free; revisión NVIDIA GLM-5.3.
   Sin acciones remotas.
 
 ## Bloqueos y pendientes del usuario
 
 - **Jorge:** falta un teléfono/dispositivo real para validar passkey con huella o rostro.
-- `main` local quedará 10 commits por delante de `origin/main` al guardar este handoff;
+- `main` local quedará 11 commits por delante de `origin/main` al guardar este handoff;
   `origin/main` sigue en `22a3280`. El cambio 12 está aparte en su rama.
   La integración local necesita autorización explícita:
 
