@@ -1,2 +1,3 @@
 #!/usr/bin/env sh
+PATH="$PATH:$HOME/.local/bin"; command -v puerta-hook >/dev/null 2>&1 && puerta-hook pre-commit
 vp staged
