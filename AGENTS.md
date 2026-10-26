@@ -44,16 +44,11 @@ quedando sin uso (error 429, "usage limit" o "rate limit" del proveedor, o el av
 la TUI):
 
 1. No abandones la tarea ni borres el contexto.
-2. Cambia de modelo **en la misma sesión** para que la conversación y el estado del trabajo
-   sigan intactos. Procedimiento verificado: `ctrl+x m` abre el selector ("Switch model" del
-   paleta de comandos), se escribe el nombre del modelo para filtrar y `Enter` lo elige.
-   - Para filtrar el selector desde herdr usa `herdr pane send-text <pane> "<texto>"`:
-     `agent send-text` escribe en el compositor, no en el buscador del selector.
-   - El buscador filtra por **nombre visible**, no por id: por ejemplo, "Kilo Auto Free";
-     escribir el id completo puede dar "No results found".
-   - Verifica el cambio en el pie del pane (`Build · <modelo>`) y que el `session id` sigue
-     siendo el mismo. El campo `model` guardado en la base puede quedar desactualizado: el pie
-     del pane es la fuente fiable.
+2. No elijas modelos manualmente ni uses `ctrl+x m`. Consulta disponibilidad con
+   `elegir-modelo --estado`. Para cada trabajador, usa
+   `lanzar-trabajador <impl|critico|rev|corto> "$WT" "LiteClock · <tarjeta>"`; el helper
+   selecciona el modelo, abre el pane y lo verifica. Confirma su última línea:
+   `PANE=<id> MODELO=<modelo>`.
 3. Elección por rol (sección 14 de `herdr-delegation`): si existe y tiene ≤14 días,
    `~/projects/bench-modelos/resultados/ultimo.md` decide por resultados/coste/tiempo; mejor
    modelo disponible para implementar y mejor modelo de otro proveedor para revisión crítica.
@@ -81,7 +76,8 @@ la TUI):
    - Si OpenCode falla como programa, Pi puede ser trabajador alternativo; sigue aplicando la
      misma escalera de proveedores y el relevo obligatorio.
    - Si falla un modelo puntual, probar otro del mismo proveedor; si se agotó la cuenta, pasar
-     al proveedor siguiente. OpenCode y Pi comparten el cupo de OpenRouter.
+     al proveedor siguiente mediante `elegir-modelo --agotado <proveedor>` y relanzar al
+     trabajador con `lanzar-trabajador`. OpenCode y Pi comparten el cupo de OpenRouter.
    - Groq no sirve como trabajador OpenCode; no asignar trabajadores a ese proveedor.
    - `opencode/nemotron-3.5-super-vl-free` es multimodal: solo para trabajo con imágenes.
 5. No cambies de modelo si el actual todavía responde: un cambio a mitad de tarea cambia el
@@ -91,11 +87,11 @@ la TUI):
    y reemplaza la sección `## Relevo` de la tarjeta (máximo 15 líneas) con hecho, pendiente,
    motivo/error y comandos exactos para continuar. Reutiliza el mismo worktree y rama.
 
-El coordinador cambia el modelo de un worker desde su pane (`ctrl+x m`, filtrar con
-`herdr pane send-text <pane> "<nombre>"` y `Enter`). El modelo del propio coordinador lo cambia
-la persona en la TUI del coordinador con `ctrl+x m`; si la sesión muere por cuota, se retoma
-con `opencode -s <sessionId>` en el directorio del proyecto: el estado real está en Git y en
-`docs/SESSION_HANDOFF.md`.
+Antes de cambiar proveedor o relanzar por cuota, crea el commit WIP local y actualiza `## Relevo`
+como se indica arriba. Usa `elegir-modelo --agotado <proveedor>` y vuelve a lanzar en el mismo
+worktree con `lanzar-trabajador`; no selecciones el modelo desde la TUI. Si la sesión del
+coordinador muere por cuota, se retoma con `opencode -s <sessionId>` en el directorio del
+proyecto: el estado real está en Git y en `docs/SESSION_HANDOFF.md`.
 
 ## Coordinar junto a otro proyecto (Mesas) — reglas de la máquina
 
