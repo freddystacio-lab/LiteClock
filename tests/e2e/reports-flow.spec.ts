@@ -6,6 +6,7 @@
  * la trabajadora del seed suma 1020 minutos en la semana de ejemplo (dos jornadas de
  * 510 min completas, sin anomalías).
  */
+/// <reference types="node" />
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -16,6 +17,16 @@ const PASSWORD = "Solo-Desarrollo-LiteClock-2026!";
 const CAPTURAS = ".tmp/capturas";
 const DESCARGAS = ".tmp/descargas";
 const BOM = Uint8Array.of(0xef, 0xbb, 0xbf); // BOM UTF-8 que el contrato del CSV exige
+
+/**
+ * Reloj fijo del test, dentro de la semana de las marcas del seed (19–20 oct 2026).
+ *
+ * La pantalla de reportes (`ReportsScreen`) calcula la semana con `Date.now()` en el
+ * navegador. Sin fijarlo, el reporte por defecto avanza con la fecha real y la aserción
+ * de 17 h deja de ser determinista. El valor es un instante de la semana del seed: el
+ * 20 de octubre a las 15:00 UTC, que en America/Santiago son las 12:00 del mismo día.
+ */
+const FIXED_NOW = new Date(Date.UTC(2026, 9, 20, 15, 0, 0));
 
 /** Entra como supervisor y aterriza en la aplicación. */
 async function loginSupervisor(page: Page) {
@@ -53,6 +64,10 @@ test.describe("reportes del supervisor (tarjeta 09)", () => {
     const project = testInfo.project.name;
     mkdirSync(CAPTURAS, { recursive: true });
     mkdirSync(DESCARGAS, { recursive: true });
+
+    // Fija el reloj ANTES del primer goto: `ReportsScreen` calcula la semana con
+    // `Date.now()`, y sin fijarlo el reporte por defecto avanza con la fecha real.
+    await page.clock.setFixedTime(FIXED_NOW);
 
     const problemas = await loginSupervisor(page);
     await page.getByRole("button", { name: "Reportes" }).click();
