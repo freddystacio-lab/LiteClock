@@ -1,6 +1,6 @@
 # 15 · Hacer determinista la semana de reports-flow
 
-- Estado: QA OK · PUERTA=ABIERTA · squash listo para commit local
+- Estado: integrada localmente en `main` (`1ac77e7`)
 - Fase: paralela
 - Ejecutor: free
 - Depende de: ninguna
@@ -75,7 +75,7 @@ del 19–20 de octubre de 2026, pero el reporte por defecto avanza con la fecha 
     la semana queda `2026-10-19T03:00Z → 2026-10-26T02:59:59.999Z`, que cubre las cuatro
     marcas del seed (12:02Z, 21:01Z, 12:00Z, 21:30Z) → 1020 min → "17 h".
 - Riesgos, dudas y decisiones pendientes:
-  - Puerta abierta para `807ccdd53edf`. El hook parcial inicialmente falló al no resolver tipos Node; se añadió `/// <reference types="node" />` al spec (sin dependencia nueva), `vp check` focal y `vp staged` pasan.
+  - Integración local: squash `1ac77e7` en `main` tras `PUERTA=ABIERTA` para `807ccdd53edf`; hook pasó. Sin push/PR/deploy.
   - `page.clock.setFixedTime` solo fija el reloj del navegador; no toca producción, seed, DB ni otros tests.
   - Se llama antes del primer `goto` porque `ReportsScreen` lee `Date.now()` al montar.
 
@@ -85,5 +85,5 @@ del 19–20 de octubre de 2026, pero el reporte por defecto avanza con la fecha 
 - Hecho: `page.clock.setFixedTime` fija el navegador en `2026-10-20T15:00Z` antes del primer `goto`; elimina el parche global. SHA `1a8a7f2`.
 - Verificado: `vp check` con 0 warnings, `vp test` 210/210 y build con candado pasan. Diff de producto limitado al spec permitido.
 - Verificado después del seed local autorizado: reset + 4 migraciones + seed de ejemplo; E2E focal 2/2 y `ti-qa` `QA=OK` (8/8 E2E).
-- Puerta `PUERTA=ABIERTA`; `vp staged` pasa con la referencia explícita a tipos Node. Commit squash local pendiente; sin push/PR/deploy. Aviso residual de accesibilidad por ausencia de `@axe-core/playwright`.
+- Integrada localmente en `main` como `1ac77e7`; sin push/PR/deploy. Aviso residual de accesibilidad por ausencia de `@axe-core/playwright`.
 - Sin cambios a app, seed compartido, base, otros tests, dependencias ni workflows.
