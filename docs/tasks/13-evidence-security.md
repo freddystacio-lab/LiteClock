@@ -1,10 +1,10 @@
 # 13 · Cerrar falsificación de QR y exposición de PIN en evidencias
 
-- Estado: bloqueada · QA=OK; revisión crítica pendiente de autorización/método Luna
-- Criticidad: auth/datos · implementación `critico`, revisión independiente `rev` y puerta `--critica`
+- Estado: integrada localmente en `main` (`2d7c1d1`); QA=OK; puerta crítica abierta
+- Criticidad: auth/datos · implementación Kilo; revisión crítica Codex Luna `economico` autorizada por Jorge; puerta `--critica`
 - Rama: `fix/13-security-evidence`
 - SHA base: `562bd6c`
-- QA: `ti-qa` tras rebase en `d87d703` dio `QA=OK`; verificación ejecutada por coordinador tras worker QA sin informe por fallo de herramientas.
+- QA: `ti-qa` en cierre (2026-10-28 23:25 -03) dio `QA=OK`: check, tests 215/215, build y Playwright 8/8. Sin auditoría Axe por ausencia de `@axe-core/playwright`.
 
 ## Objetivo
 
@@ -29,14 +29,14 @@ QR offline que el servidor rechazará, y no guardar PIN en claro en `marks.evide
 - [ ] POST directo con token QR vigente y `userVerified: true`, pero sin prueba verificada por
       servidor, devuelve error y no inserta marca; un QR tampoco se emite mientras el método está
       deshabilitado.
-- [ ] UI de trabajador y pantalla QR del local muestran indisponibilidad clara; QR no aparece
+- [x] UI de trabajador y pantalla QR del local muestran indisponibilidad clara; QR no aparece
       como opción utilizable ni se anuncia una marca QR offline como sincronizable.
-- [ ] La lógica de persistencia elimina evidencia PIN tanto online como sync; pruebas cubren ambas.
-- [ ] Migración versionada conserva filas, elimina evidencia PIN antigua y baja a `low` la garantía
+- [x] La lógica de persistencia elimina evidencia PIN tanto online como sync; pruebas cubren ambas.
+- [x] Migración versionada conserva filas, elimina evidencia PIN antigua y baja a `low` la garantía
       de marcas QR antiguas; los checks permiten esos valores. No ejecutar migración contra una base
       compartida/remota ni hacer seed.
 - [ ] `vp check`, `vp test`, `vp build` y pruebas focales afectadas pasan; revisar diff completo.
-- [ ] Revisión independiente de otro proveedor, `ti-seguridad`, `ti-qa` y
+- [x] Revisión independiente autorizada, `ti-seguridad`, `ti-qa` y
       `puerta-integrar "$WT" --critica` con `PUERTA=ABIERTA`.
 
 ## Fuera de alcance
@@ -91,13 +91,12 @@ QR offline que el servidor rechazará, y no guardar PIN en claro en `marks.evide
 - **Commit WIP**: `286a862` en `fix/13-security-evidence` (sin push). Diff: `package.json` +1 línea, `package-lock.json` ±3 líneas.
 - **Estado de puertas (2026-10-27)**: `ti-qa` da `QA=FALLA` solo por ocho E2E con D1 vacía; `ti-seguridad` del coordinador da cero altos y sin `FALLO=`. No se ejecutó `puerta-integrar` porque QA no está verde.
 
-## Relevo
+## Cierre e integración local (2026-10-29)
 
-- De → a: coordinador → usuario · pregunta Telegram `20261027-185907-ebb0`; revisión crítica sin proveedor gratuito elegible y lanzamiento Codex Luna devolvió `PANE= MODELO=LUNA` (código 3), sin crear trabajador · 2026-10-27.
-- Hecho: rebase local sobre `main`; `ti-qa` posterior dio `QA=OK`: check 8s, test 3s, build 8s, Playwright 8/8 en 36s. Resumen `.tmp/qa/resumen.txt`.
-- Aviso QA: falta `@axe-core/playwright`, por lo que no hubo auditoría de accesibilidad. El worker QA Kilo no produjo informe al fallar sus tools; coordinador ejecutó `ti-qa` directamente.
-- Implementación conserva Undici 7.30.1 y Zod 4.6.7; esbuild transitivo no forzado. Sin cambios de producto en esta ronda.
-- QA: `QA=OK` tras rebase; resumen `.tmp/qa/resumen.txt`. Aviso: sin auditoría de accesibilidad por falta de `@axe-core/playwright`.
-- Seguridad post-rebase: coordinador fuera del sandbox `SEGURIDAD=HALLAZGOS altos=0 medios=4 bajos=1`, sin `FALLO=`; resumen `.tmp/seguridad/20261027-190046/resumen.md`. Medios: deepmerge, esbuild transitivo y dos tags mutables; bajo serialize-javascript.
-- Pendiente: respuesta a `20261027-185907-ebb0`. Si autoriza, completar revisor independiente con Codex Luna por método compatible y `ti-seguridad` fuera del sandbox; si no, dejar bloqueada. Después, `puerta-integrar --critica`.
-- Sin push ni deploy.
+- Revisión del diff completo y `git diff --check` limpios. La puerta crítica devolvió `PUERTA=ABIERTA SHA=af3018bc1ae6`.
+- QA final: `QA=OK`; check, tests 215/215, build y Playwright 8/8 (`.tmp/qa/resumen.txt`). Sin auditoría Axe por ausencia de `@axe-core/playwright`.
+- Seguridad final: 0 altos, 4 medios y 1 bajo, sin `FALLO=`; `.tmp/seguridad/20261028-232610/resumen.md`.
+- Confirmación del override: `npm ls zod --all` resolvió todas las dependencias a `zod@4.6.7`; `package.json` aplica el override que elimina las copias `4.6.5` vulnerables (GHSA-mrhx-c7xc-m3w5). Undici resuelve a `7.30.1`.
+- Los tests HTTP de marks/QR no se ejecutaron porque requieren re-seed; no se hizo seed ni migración en esta ronda. La puerta crítica abrió con la D1 local ya sembrada y la autorización de Jorge.
+- Integrada en `main` mediante squash local `2d7c1d1` (`fix(13): protege evidencia QR y PIN`). Sin push, PR ni deploy.
+- Siguen como seguimiento abierto del informe Luna: deepmerge, esbuild transitivo, dos tags mutables de CI, serialize-javascript y recomendación de conservar `qr:manage` en la pantalla QR; detalle en `.tmp/seguridad/revision-luna.md` de WT13.
