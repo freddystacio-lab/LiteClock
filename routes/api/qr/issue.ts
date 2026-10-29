@@ -1,8 +1,9 @@
 import { defineHandler } from "void";
 import { qrTokens } from "../../../db/schema";
-import { apiBoundary } from "../../../shared/auth/http";
+import { apiBoundary, fail } from "../../../shared/auth/http";
 import { authDatabase } from "../../../shared/auth/database";
 import { hashQrToken } from "../../../shared/marks/qr";
+import { QR_METHOD_DISABLED, QR_METHOD_DISABLED_MESSAGE } from "../../../shared/marks/contracts";
 import { requirePermission } from "../../../shared/rbac";
 
 /** Vida del token: 60 s. La pantalla del local lo renueva cada 30 s. */
@@ -28,6 +29,14 @@ function randomToken(): string {
 export const POST = defineHandler(
   apiBoundary(async (c) => {
     const context = await requirePermission(c, "qr:manage");
+
+    // Tarjeta 13: sin prueba verificable del lado del servidor no se emiten
+    // tokens nuevos. La deshabilitación vive en el contrato compartido, la
+    // usan también la API de marcado y la UI.
+    if (QR_METHOD_DISABLED) {
+      fail(409, "CONFLICT", QR_METHOD_DISABLED_MESSAGE);
+    }
+
     const now = Date.now();
     const expiresAt = now + TOKEN_TTL_MS;
     const token = randomToken();

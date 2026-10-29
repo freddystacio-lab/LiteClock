@@ -320,11 +320,14 @@ export const marks = sqliteTable(
     check("marks_method_check", sql`${t.method} IN ('passkey', 'qr_biometric', 'pin')`),
     check("marks_assurance_check", sql`${t.assurance} IN ('high', 'medium', 'low')`),
     check("marks_offline_check", sql`${t.offline} IN (0, 1)`),
+    // Tarjeta 13: las marcas QR históricas bajan a `low` (su `userVerified` no
+    // era prueba verificable), así que el check admite ambos valores para ese
+    // método mientras exista verificación del lado del servidor.
     check(
       "marks_method_assurance_check",
       sql`
       (${t.method} = 'passkey' AND ${t.assurance} = 'high')
-      OR (${t.method} = 'qr_biometric' AND ${t.assurance} = 'medium')
+      OR (${t.method} = 'qr_biometric' AND ${t.assurance} IN ('medium', 'low'))
       OR (${t.method} = 'pin' AND ${t.assurance} = 'low')
     `,
     ),

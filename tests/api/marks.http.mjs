@@ -111,6 +111,25 @@ function readPasskeyCounter() {
   return row?.counter ?? null;
 }
 
+/** Total de marcas en la base, para comprobar que un rechazo no inserta nada. */
+function countMarks() {
+  const db = openDatabase();
+  const row = db.prepare("SELECT COUNT(*) AS total FROM marks").get();
+  db.close();
+  return row?.total ?? 0;
+}
+
+/**
+ * Valor de `marks.evidence` de una fila. Tarjeta 13: las marcas de método PIN
+ * (online y sincronizadas) no deben persistir evidencia.
+ */
+function readMarkEvidence(id) {
+  const db = openDatabase();
+  const row = db.prepare("SELECT evidence FROM marks WHERE id = ?").get(id);
+  db.close();
+  return row?.evidence ?? undefined;
+}
+
 /**
  * Inserta un challenge vencido para probar que el servidor lo rechaza. El hash
  * es el mismo que usa la base (`hashChallenge`): SHA-256 en hexadecimal.
@@ -478,7 +497,24 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       assert.ok(Number.isInteger(response.data.markedAt));
     });
 
-    it("crea una marca con QR biométrico y devuelve la garantía media", async () => {
+    it("la marca PIN online no persiste el PIN en la evidencia", async () => {
+      const response = await api("/api/marks", {
+        method: "POST",
+        cookie: workerCookie,
+        body: {
+          kind: "entry",
+          method: "pin",
+          deviceId: "device-pin-evid",
+          clientEventId: uuid(),
+          evidence: { pin: "3456" },
+        },
+      });
+      assert.equal(response.status, 201);
+      assert.equal(readMarkEvidence(response.data.id), null);
+    });
+
+    it("rechaza la marca QR con token vigente y userVerified=true (tarjeta 13)", async () => {
+      const before = countMarks();
       const response = await api("/api/marks", {
         method: "POST",
         cookie: workerCookie,
@@ -489,68 +525,37 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
           evidence: { qrToken: QR_VIGENTE, userVerified: true },
         },
       });
-      assert.equal(response.status, 201);
-      assert.equal(response.data.assurance, "medium");
-    });
-
-    it("rechaza el token QR ya usado con 409", async () => {
-      const response = await api("/api/marks", {
-        method: "POST",
-        cookie: workerCookie,
-        body: {
-          kind: "exit",
-          method: "qr_biometric",
-          deviceId: "device-qr-01",
-          evidence: { qrToken: QR_USADO, userVerified: true },
-        },
-      });
       assert.equal(response.status, 409);
       assert.equal(response.data.error.code, "CONFLICT");
+      assert.match(response.data.error.message, /fuera de servicio/);
+      // Sin prueba verificada por el servidor no hay marca ni garantía media.
+      assert.equal(countMarks(), before);
     });
 
-    it("rechaza el token QR expirado con 409", async () => {
-      const response = await api("/api/marks", {
-        method: "POST",
-        cookie: workerCookie,
-        body: {
-          kind: "exit",
-          method: "qr_biometric",
-          deviceId: "device-qr-01",
-          evidence: { qrToken: QR_EXPIRADO, userVerified: true },
-        },
-      });
-      assert.equal(response.status, 409);
-      assert.equal(response.data.error.code, "CONFLICT");
-    });
-
-    it("rechaza el token QR de otra sede con 403", async () => {
-      const response = await api("/api/marks", {
-        method: "POST",
-        cookie: workerCookie,
-        body: {
-          kind: "exit",
-          method: "qr_biometric",
-          deviceId: "device-qr-01",
-          evidence: { qrToken: QR_OTRA_SEDE, userVerified: true },
-        },
-      });
-      assert.equal(response.status, 403);
-      assert.equal(response.data.error.code, "FORBIDDEN");
-    });
-
-    it("rechaza el QR sin verificación biométrica con 409", async () => {
-      const response = await api("/api/marks", {
-        method: "POST",
-        cookie: workerCookie,
-        body: {
-          kind: "exit",
-          method: "qr_biometric",
-          deviceId: "device-qr-01",
-          evidence: { qrToken: QR_VIGENTE, userVerified: false },
-        },
-      });
-      assert.equal(response.status, 409);
-      assert.equal(response.data.error.code, "CONFLICT");
+    it("rechaza cualquier evidencia QR con el mismo mensaje, sin revelar el token", async () => {
+      // El rechazo ocurre antes de evaluar el token: usado, expirado, de otra
+      // sede o sin biometría declarada, la respuesta es idéntica.
+      const cases = [
+        { qrToken: QR_USADO, userVerified: true },
+        { qrToken: QR_EXPIRADO, userVerified: true },
+        { qrToken: QR_OTRA_SEDE, userVerified: true },
+        { qrToken: QR_VIGENTE, userVerified: false },
+      ];
+      for (const evidence of cases) {
+        const response = await api("/api/marks", {
+          method: "POST",
+          cookie: workerCookie,
+          body: {
+            kind: "exit",
+            method: "qr_biometric",
+            deviceId: "device-qr-01",
+            evidence,
+          },
+        });
+        assert.equal(response.status, 409);
+        assert.equal(response.data.error.code, "CONFLICT");
+        assert.match(response.data.error.message, /fuera de servicio/);
+      }
     });
 
     it("crea una marca con passkey y devuelve la garantía alta", async () => {
@@ -1048,6 +1053,29 @@ describe("API de marcado (HTTP contra el servidor local)", () => {
       const created = listed.data.filter((mark) => mark.offline === true);
       const duplicated = created.filter((mark) => mark.clientEventId === duplicada);
       assert.equal(duplicated.length, 1);
+    });
+
+    it("la marca PIN sincronizada tampoco persiste evidencia en la base", async () => {
+      const clientEventId = uuid();
+      const response = await api("/api/marks/sync", {
+        method: "POST",
+        cookie: workerCookie,
+        body: {
+          marks: [
+            {
+              clientEventId,
+              kind: "entry",
+              method: "pin",
+              deviceId: "device-offline-evid",
+              clientMarkedAt: Date.now() - 60_000,
+              evidence: { pin: "3456" },
+            },
+          ],
+        },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.data.accepted.length, 1);
+      assert.equal(readMarkEvidence(response.data.accepted[0].id), null);
     });
 
     it("rechaza una evidencia inválida sin invalidar el resto del lote", async () => {

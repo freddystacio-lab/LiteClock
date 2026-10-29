@@ -16,11 +16,11 @@ import {
 } from "../../lib/api";
 import { loadDeviceProfile, type DeviceProfile } from "../../lib/device";
 import { uuidV4 } from "../../lib/id";
-import { assertPasskey, createLocalChallenge, readUserVerified } from "../../lib/passkey/passkey";
+import { assertPasskey } from "../../lib/passkey/passkey";
+import { QR_METHOD_DISABLED_MESSAGE } from "../../../shared/marks/contracts";
 import { LastMarkPanel } from "./LastMarkPanel";
 import { MethodPicker, type MethodId } from "./MethodPicker";
 import { PinPad } from "./PinPad";
-import { QrScanner } from "./QrScanner";
 import type { LastMarkView } from "./types";
 import "./styles/marks.css";
 
@@ -44,16 +44,15 @@ function isNetworkFailure(error: unknown): boolean {
   return error.code === "NETWORK_ERROR" || error.status >= 500;
 }
 
+/** Solo el PIN puede viajar en la cola offline (tarjeta 13). */
+const OFFLINE_ONLY_PIN_MESSAGE =
+  "Sin conexión solo se puede marcar con el PIN del local: la passkey y el QR necesitan validar contra el servidor.";
+
 export function MarkScreen() {
   const { online, pending, enqueue, sync, addNotice } = useOffline();
   const [device, setDevice] = useState<DeviceProfile | null>(null);
   const [method, setMethod] = useState<MethodId>("passkey");
   const [pin, setPin] = useState("");
-  const [qrToken, setQrToken] = useState<string | null>(null);
-  const [qrVerified, setQrVerified] = useState(false);
-  const [qrUnavailable, setQrUnavailable] = useState(false);
-  const [skipBiometric, setSkipBiometric] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastMark, setLastMark] = useState<LastMarkView | null>(null);
@@ -97,22 +96,6 @@ export function MarkScreen() {
   function handleMethodChange(next: MethodId) {
     setMethod(next);
     setError(null);
-    if (next !== "qr_biometric") {
-      setQrToken(null);
-      setQrVerified(false);
-      setQrUnavailable(false);
-      setSkipBiometric(false);
-      setScanning(false);
-    }
-  }
-
-  function handleQrToken(token: string) {
-    setQrToken(token);
-    setQrVerified(false);
-    setQrUnavailable(false);
-    setSkipBiometric(false);
-    setScanning(false);
-    setError(null);
   }
 
   /** Junta la evidencia del método elegido. Devuelve `null` si falta algo. */
@@ -135,46 +118,10 @@ export function MarkScreen() {
       }
     }
 
-    if (!qrToken) {
-      setError("Escanea primero el QR que muestra el local.");
-      return null;
-    }
-    if (skipBiometric) {
-      // El servidor decide si acepta el método; la app no inventa la garantía.
-      return { qrToken, userVerified: false };
-    }
-    if (qrVerified) {
-      return { qrToken, userVerified: true };
-    }
-
-    // El método QR no lo compara el servidor (mira `userVerified` y el token), así que
-    // sin red la ceremonia puede usar un challenge local. El método passkey, en cambio,
-    // exige el challenge que emite el servidor.
-    let challenge: string;
-    try {
-      challenge = (await requestAssertionChallenge()).challenge;
-    } catch (caught) {
-      if (!isNetworkFailure(caught)) {
-        setError(errorMessage(caught));
-        return null;
-      }
-      challenge = createLocalChallenge();
-    }
-
-    try {
-      const assertion = await assertPasskey(challenge);
-      if (!readUserVerified(assertion.authenticatorData)) {
-        setQrUnavailable(true);
-        setError("El dispositivo no validó la biometría de esta sesión.");
-        return null;
-      }
-      setQrVerified(true);
-      return { qrToken, userVerified: true };
-    } catch {
-      setQrUnavailable(true);
-      setError("Este dispositivo no permite validar la biometría sin passkey.");
-      return null;
-    }
+    // El método QR + biometría está deshabilitado de extremo a extremo
+    // (tarjeta 13): el servidor rechaza su evidencia, no se reúne.
+    setError(QR_METHOD_DISABLED_MESSAGE);
+    return null;
   }
 
   async function queueMark(mark: PendingMark) {
@@ -197,6 +144,19 @@ export function MarkScreen() {
     });
   }
 
+  /**
+   * Guarda la marca en la cola local. Solo el PIN puede viajar offline: la
+   * passkey exige un challenge del servidor y el QR está deshabilitado, así que
+   * encolarlos solo aplazaría un rechazo seguro (tarjeta 13).
+   */
+  async function queueOfflineMark(mark: PendingMark) {
+    if (mark.method !== "pin") {
+      setError(OFFLINE_ONLY_PIN_MESSAGE);
+      return;
+    }
+    await queueMark(mark);
+  }
+
   async function handleMark(kind: MarkKind) {
     if (busy) return;
     setError(null);
@@ -217,7 +177,7 @@ export function MarkScreen() {
         evidence,
       };
       if (!online) {
-        await queueMark(mark);
+        await queueOfflineMark(mark);
         return;
       }
       const response = await createMark({ ...mark, clientEventId: uuidV4() });
@@ -231,7 +191,7 @@ export function MarkScreen() {
       if (pending > 0) void sync();
     } catch (caught) {
       if (mark && isNetworkFailure(caught)) {
-        await queueMark(mark);
+        await queueOfflineMark(mark);
         return;
       }
       setError(errorMessage(caught));
@@ -274,56 +234,9 @@ export function MarkScreen() {
         {method === "pin" ? <PinPad value={pin} onChange={setPin} disabled={busy} /> : null}
 
         {method === "qr_biometric" ? (
-          <div className="qr-area">
-            {scanning ? (
-              <QrScanner onToken={handleQrToken} onCancel={() => setScanning(false)} />
-            ) : (
-              <>
-                {qrToken === null ? (
-                  <button
-                    className="button button-secondary button-block"
-                    type="button"
-                    onClick={() => setScanning(true)}
-                    disabled={busy}
-                  >
-                    Escanear QR del local
-                  </button>
-                ) : (
-                  <p className="message message-ok">QR del local leído.</p>
-                )}
-
-                {qrVerified ? <p className="message message-ok">Biometría validada.</p> : null}
-
-                {qrUnavailable ? (
-                  <div className="qr-fallback">
-                    <p className="message message-warning">
-                      Este dispositivo no pudo validar la biometría sin passkey.
-                    </p>
-                    <button
-                      className="button button-secondary button-block"
-                      type="button"
-                      onClick={() => handleMethodChange("passkey")}
-                      disabled={busy}
-                    >
-                      Usar passkey
-                    </button>
-                    <button
-                      className="button button-ghost button-block"
-                      type="button"
-                      onClick={() => setSkipBiometric(true)}
-                      disabled={busy}
-                    >
-                      Enviar el QR sin biometría
-                    </button>
-                    <p className="muted">
-                      Si el servidor no acepta el método, mostrará su propio mensaje y la garantía
-                      real.
-                    </p>
-                  </div>
-                ) : null}
-              </>
-            )}
-          </div>
+          <p className="message message-warning" role="note">
+            {QR_METHOD_DISABLED_MESSAGE}
+          </p>
         ) : null}
 
         {error ? (

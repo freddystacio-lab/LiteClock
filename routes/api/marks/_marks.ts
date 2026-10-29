@@ -8,6 +8,7 @@ import { authDatabase } from "../../../shared/auth/database";
 import { consumeChallenge, type ChallengeOutcome } from "../../../shared/auth/assertion-store";
 import type {
   Assurance,
+  MarkEvidence,
   MarkKind,
   MarkMethod,
   MarkView,
@@ -18,7 +19,7 @@ import type {
 import { hashQrToken } from "../../../shared/marks/qr";
 import { challengeFromEvidence, type PasskeyRow } from "../../../shared/marks/passkey";
 import type { PinCredentialRow } from "../../../shared/marks/pin";
-import type { EvidenceEffect } from "../../../shared/marks/evidence";
+import { evidenceForStorage, type EvidenceEffect } from "../../../shared/marks/evidence";
 
 export type EvidenceRows = {
   passkey: PasskeyRow | null;
@@ -182,6 +183,9 @@ export type MarkInsert = {
 /** Inserta la marca. `marked_at` es siempre la hora del servidor. */
 export async function insertMark(c: CloudContext, values: MarkInsert): Promise<MarkView> {
   const db = authDatabase(c);
+  // Tarjeta 13: la evidencia sensible no se persiste. El PIN nunca llega a la
+  // base ni en las marcas online ni en las sincronizadas: ambas pasan por aquí.
+  const storedEvidence = evidenceForStorage(values.method, values.evidence as MarkEvidence);
   const [row] = await db
     .insert(marks)
     .values({
@@ -197,7 +201,7 @@ export async function insertMark(c: CloudContext, values: MarkInsert): Promise<M
       offline: values.offline,
       clientEventId: values.clientEventId,
       deviceId: values.deviceId,
-      evidence: JSON.stringify(values.evidence ?? null),
+      evidence: storedEvidence === null ? null : JSON.stringify(storedEvidence),
       note: values.note,
     })
     .returning();

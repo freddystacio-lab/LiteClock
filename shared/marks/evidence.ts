@@ -7,6 +7,8 @@ import type { ErrorCode } from "../auth/contracts";
 import { passkeyEvidenceSchema, pinEvidenceSchema, qrEvidenceSchema } from "../validation/marks";
 import {
   assuranceFor,
+  QR_METHOD_DISABLED,
+  QR_METHOD_DISABLED_MESSAGE,
   type Assurance,
   type MarkEvidence,
   type MarkMethod,
@@ -87,6 +89,18 @@ export async function verifyEvidence(input: EvidenceInput): Promise<EvidenceOutc
   }
 
   if (method === "qr_biometric") {
+    // Tarjeta 13: `userVerified` viene del cliente y no constituye prueba, así
+    // que el método completo se rechaza sin evaluar el token (tampoco se revela
+    // su estado) hasta que exista verificación del lado del servidor.
+    if (QR_METHOD_DISABLED) {
+      return {
+        ok: false,
+        status: 409,
+        code: "CONFLICT",
+        message: QR_METHOD_DISABLED_MESSAGE,
+        effect: { kind: "none" },
+      };
+    }
     const qr = evidence as QrEvidence;
     if (!qr.userVerified) {
       return {
@@ -114,4 +128,18 @@ export async function verifyEvidence(input: EvidenceInput): Promise<EvidenceOutc
     return { ...decision, effect: decision.effect };
   }
   return { ok: true, assurance, effect: decision.effect };
+}
+
+/**
+ * Evidencia que puede persistir en `marks.evidence`. La verificación ya ocurrió
+ * en memoria, así que el PIN —el único dato de su evidencia— nunca se guarda,
+ * ni en las marcas online ni en las sincronizadas (tarjeta 13). La aserción de
+ * una passkey no guarda secretos y se conserva; el método QR, deshabilitado,
+ * no persiste nada.
+ */
+export function evidenceForStorage(
+  method: MarkMethod,
+  evidence: MarkEvidence,
+): MarkEvidence | null {
+  return method === "passkey" ? evidence : null;
 }

@@ -50,7 +50,9 @@ export async function seedShiftsAndMarks({ db, schema }: SeedContext<typeof impo
       staffId: worker,
       kind: "exit" as const,
       method: "qr_biometric" as const,
-      assurance: "medium" as const,
+      // Tarjeta 13: las marcas QR históricas quedan en garantía baja mientras
+      // el método esté deshabilitado; el seed se genera tras la migración.
+      assurance: "low" as const,
       markedAt: at("2026-10-19T18:01:00-03:00"),
       clientMarkedAt: at("2026-10-19T18:00:59-03:00"),
       clockSkewSeconds: 1,

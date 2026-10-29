@@ -11,6 +11,9 @@
 //
 // Los fixtures se leen en la base D1 local de este worktree (`.void/`), que es la misma
 // que usa el servidor de desarrollo.
+//
+// Tarjeta 13: el método QR + biometría está deshabilitado de extremo a extremo, así
+// que la emisión responde 409 con un mensaje claro y no se crean tokens.
 
 /* oxlint-disable typescript/no-floating-promises -- node:test registra los casos de forma síncrona y devuelve una promesa que no se espera */
 import assert from "node:assert/strict";
@@ -93,26 +96,12 @@ function openDatabase() {
   assert.fail("No se encontró la base D1 local de este worktree (.void/v3/d1)");
 }
 
-/** Fila del token por su hash. */
-function readTokenRow(hash) {
+/** Total de tokens QR en la base: debe seguir en cero tras cada intento de emisión. */
+function countQrTokens() {
   const db = openDatabase();
-  const row = db.prepare("SELECT * FROM qr_tokens WHERE token_hash = ?").get(hash);
+  const row = db.prepare("SELECT COUNT(*) AS total FROM qr_tokens").get();
   db.close();
-  return row ?? null;
-}
-
-/** Todas las filas de `qr_tokens`, para comprobar que el token en claro no queda. */
-function readAllRows() {
-  const db = openDatabase();
-  const rows = db.prepare("SELECT * FROM qr_tokens").all();
-  db.close();
-  return rows;
-}
-
-/** SHA-256 en hexadecimal: el mismo hash que guarda la base. */
-async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return row?.total ?? 0;
 }
 
 /* ------------------------------------------------------------------ *
@@ -162,105 +151,38 @@ describe("API del QR del local (HTTP contra el servidor local)", () => {
       assert.equal(response.status, 403);
       assert.equal(response.data.error.code, "FORBIDDEN");
     });
-  });
 
-  describe("emisión de tokens", () => {
-    it("devuelve 200 con el token y su caducidad", async () => {
-      const response = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: {},
-      });
-      assert.equal(response.status, 200);
-      assert.deepEqual(Object.keys(response.data).sort(), ["expiresAt", "token"]);
-      assert.equal(typeof response.data.token, "string");
-      assert.equal(typeof response.data.expiresAt, "number");
-    });
-
-    it("el token son 32 bytes aleatorios en base64url", async () => {
-      const response = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: {},
-      });
-      assert.equal(response.status, 200);
-      assert.match(response.data.token, /^[A-Za-z0-9_-]{43}$/);
-    });
-
-    it("cada emisión devuelve un token distinto", async () => {
-      const first = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: {},
-      });
-      const second = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: {},
-      });
-      assert.notEqual(first.data.token, second.data.token);
-    });
-
-    it("el token caduca a los 60 s y solo queda su hash", async () => {
-      const response = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: {},
-      });
-      assert.equal(response.status, 200);
-      const hash = await sha256Hex(response.data.token);
-      const row = readTokenRow(hash);
-      assert.ok(row, "no se guardó el token en la base");
-      assert.equal(row.venue_id, "venue-centro");
-      assert.equal(row.used_at, null);
-      assert.equal(row.used_by_staff_id, null);
-      assert.equal(row.expires_at - row.issued_at, 60_000);
-      // El token en claro no queda en ninguna columna de la tabla.
-      assert.notEqual(row.token_hash, response.data.token);
-      for (const candidate of readAllRows()) {
-        for (const value of Object.values(candidate)) {
-          assert.notEqual(value, response.data.token);
-        }
-      }
-    });
-
-    it("el token se emite para la sede de la sesión, no para la que pida el cliente", async () => {
-      const response = await api("/api/qr/issue", {
-        method: "POST",
-        cookie: supervisorCookie,
-        body: { venueId: "venue-norte" },
-      });
-      assert.equal(response.status, 200);
-      const row = readTokenRow(await sha256Hex(response.data.token));
-      assert.equal(row.venue_id, "venue-centro");
-    });
-
-    it("un supervisor de la sede A no emite tokens de la sede B", async () => {
-      // El supervisor de ejemplo solo pertenece a la sede centro.
-      const supervisor = await api("/api/session", { cookie: supervisorCookie });
-      assert.equal(supervisor.status, 200);
-      assert.deepEqual(
-        supervisor.data.venues.map((venue) => venue.id),
-        ["venue-centro"],
-      );
-      assert.equal(supervisor.data.activeVenue.id, "venue-centro");
-
-      // El administrador pertenece a las dos sedes: sin sede activa no emite.
-      const admin = await api("/api/session", { cookie: adminCookie });
-      assert.equal(admin.status, 200);
-      assert.deepEqual(
-        admin.data.venues.map((venue) => venue.id),
-        ["venue-centro", "venue-norte"],
-      );
-      assert.equal(admin.data.activeVenue, null);
-      assert.equal(admin.data.needsVenueSelection, true);
-
+    it("POST /api/qr/issue responde 403 a un admin sin sede activa", async () => {
       const refused = await api("/api/qr/issue", { method: "POST", cookie: adminCookie, body: {} });
       assert.equal(refused.status, 403);
       assert.equal(refused.data.error.code, "VENUE_REQUIRED");
     });
+  });
 
-    it("el token se guarda en la sede que la sesión tiene activa", async () => {
+  describe("emisión deshabilitada (tarjeta 13)", () => {
+    it("el supervisor con sede recibe 409 con el mensaje de fuera de servicio", async () => {
+      const response = await api("/api/qr/issue", {
+        method: "POST",
+        cookie: supervisorCookie,
+        body: {},
+      });
+      assert.equal(response.status, 409);
+      assert.equal(response.data.error.code, "CONFLICT");
+      assert.match(response.data.error.message, /fuera de servicio/);
+    });
+
+    it("el rechazo no crea ningún token en la base", async () => {
+      const before = countQrTokens();
+      const response = await api("/api/qr/issue", {
+        method: "POST",
+        cookie: supervisorCookie,
+        body: {},
+      });
+      assert.equal(response.status, 409);
+      assert.equal(countQrTokens(), before);
+    });
+
+    it("un admin con sede activa también recibe 409, sin importar la sede", async () => {
       const norte = await api("/api/session/venue", {
         method: "POST",
         cookie: adminCookie,
@@ -271,11 +193,10 @@ describe("API del QR del local (HTTP contra el servidor local)", () => {
       assert.ok(cookie, "el servidor no devolvió la cookie de sede");
 
       const response = await api("/api/qr/issue", { method: "POST", cookie, body: {} });
-      assert.equal(response.status, 200);
-      const row = readTokenRow(await sha256Hex(response.data.token));
-      assert.equal(row.venue_id, "venue-norte");
+      assert.equal(response.status, 409);
+      assert.equal(response.data.error.code, "CONFLICT");
 
-      // Y al volver a la sede centro, el token vuelve a la sede centro.
+      // De vuelta en la sede centro, el rechazo es el mismo.
       const centro = await api("/api/session/venue", {
         method: "POST",
         cookie: adminCookie,
@@ -287,9 +208,8 @@ describe("API del QR del local (HTTP contra el servidor local)", () => {
         cookie: withVenueCookie(adminCookie, centro.headers),
         body: {},
       });
-      assert.equal(back.status, 200);
-      const backRow = readTokenRow(await sha256Hex(back.data.token));
-      assert.equal(backRow.venue_id, "venue-centro");
+      assert.equal(back.status, 409);
+      assert.equal(back.data.error.code, "CONFLICT");
     });
   });
 });

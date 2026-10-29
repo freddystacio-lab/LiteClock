@@ -254,7 +254,8 @@ export async function insertBehalfMark(
       markedAt: new Date(values.markedAt),
       offline: false,
       deviceId: "behalf",
-      evidence: JSON.stringify(null),
+      // Tarjeta 13: las marcas de método PIN no guardan evidencia en la base.
+      evidence: null,
       createdByStaffId: values.createdByStaffId,
       note: values.note,
     })

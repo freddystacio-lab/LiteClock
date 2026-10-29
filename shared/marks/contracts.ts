@@ -11,14 +11,29 @@ export const ASSURANCE_LEVELS = ["high", "medium", "low"] as const;
 export type Assurance = (typeof ASSURANCE_LEVELS)[number];
 
 /**
- * Correspondencia exacta entre método y garantía. La base la garantiza con
- * `marks_method_assurance_check`: cambiarla aquí exige cambiar el check.
+ * Correspondencia entre método y garantía para las marcas nuevas. La base la
+ * garantiza con `marks_method_assurance_check`, que además admite `low` para
+ * `qr_biometric`: las marcas QR históricas bajan a esa garantía con la
+ * migración de la tarjeta 13.
  */
 export const METHOD_ASSURANCE: Record<MarkMethod, Assurance> = {
   passkey: "high",
   qr_biometric: "medium",
   pin: "low",
 };
+
+/**
+ * El método QR + biometría está deshabilitado de extremo a extremo (tarjeta 13):
+ * `userVerified` lo afirmaba el cliente y nunca constituyó prueba. Mientras no
+ * exista verificación criptográfica del lado del servidor, la API de marcado y
+ * la emisión de tokens QR rechazan todo uso. Reactivar el método exige volver
+ * esta bandera a `false` junto con el contrato que lo verifique.
+ */
+export const QR_METHOD_DISABLED = true;
+
+/** Mensaje con el que la API y la UI explican el rechazo del método QR. */
+export const QR_METHOD_DISABLED_MESSAGE =
+  "El método QR + biometría está temporalmente fuera de servicio. Usa tu passkey o el PIN del local.";
 
 export function assuranceFor(method: MarkMethod): Assurance {
   return METHOD_ASSURANCE[method];
