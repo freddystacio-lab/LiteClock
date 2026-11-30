@@ -50,3 +50,19 @@ vp build      # build de producción
 `void db seed` crea dos sedes de ejemplo y cuatro personas con credenciales de desarrollo
 (correos `@ejemplo.invalid`). **No sirven en producción**: están en el código solo para
 desarrollo local.
+
+## Cómo se desarrolló este proyecto
+
+El desarrollo siguió un flujo **asistido por IA con especificación previa**: cada cambio
+se definía como una tarjeta con contrato y criterios de aceptación antes de escribir
+código, y toda entrega se verificaba con `vp check`, `vp test` y `vp build` antes de
+aceptarse.
+
+**Herramientas utilizadas:** Codex y OpenCode (modelos gratuitos) como motores de
+implementación, Gemini como apoyo puntual, y Herdr para coordinar y delegar tareas
+en paralelo. Las reglas duraderas del proyecto están en [`AGENTS.md`](AGENTS.md) y el
+estado de cada sesión en [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
+
+**Mi rol:** definir el modelo de datos, las reglas de negocio y las decisiones de
+seguridad (passkeys, evidencia de cada marca, aislamiento por sede), revisar cada diff
+y validar las pruebas antes de aprobar un cambio.
