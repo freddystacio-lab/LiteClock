@@ -14,6 +14,20 @@ es esa persona, y cálculo de **horas y extras** por sede.
 - **Multi-sede** con aislamiento de datos y permisos por rol.
 - **Modo offline**: se marca sin conexión y se sincroniza después (ventana de 72 h).
 
+## Capturas
+
+Pantalla de marcación en **escritorio** (1280 × 800):
+
+![Pantalla de marcación en escritorio](docs/screenshots/app-desktop.png)
+
+La misma pantalla en el **teléfono** (390 × 844):
+
+![Pantalla de marcación en el teléfono](docs/screenshots/app-mobile.png)
+
+Se ven los tres métodos de validación (passkey, QR con biometría y PIN), el último
+marcado con su nivel de garantía y la navegación entre _Marcar_, _Turnos_, _Mis horas_
+y _Ajustes_.
+
 ## Stack
 
 Vite+ (`vp`) · Void 1.1.12 (Cloudflare Workers + D1) · React 19 · PWA instalable · Hono ·
